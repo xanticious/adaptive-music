@@ -109,25 +109,43 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
     btn.addEventListener('click', () => engine.playSfx(Number(btn.dataset.sfx) as SfxId))
   })
 
-  window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
-    if (e.code === 'ArrowLeft') {
-      e.preventDefault()
-      engine.setTempo(engine.state.tempo - 2)
-    } else if (e.code === 'ArrowRight') {
-      e.preventDefault()
-      engine.setTempo(engine.state.tempo + 2)
-    } else if (e.code === 'ArrowUp') {
-      e.preventDefault()
-      engine.setLayers(engine.state.layers + 1)
-    } else if (e.code === 'ArrowDown') {
-      e.preventDefault()
-      engine.setLayers(engine.state.layers - 1)
-    } else if (e.code === 'Space') {
-      e.preventDefault()
-      engine.cycleMood()
-    } else if (e.key >= '1' && e.key <= '5') {
-      engine.playSfx(Number(e.key) as SfxId)
+  const onShortcutKey = (e: KeyboardEvent) => {
+    let handled = false
+
+    switch (e.code) {
+      case 'ArrowLeft':
+        engine.setTempo(engine.state.tempo - 2)
+        handled = true
+        break
+      case 'ArrowRight':
+        engine.setTempo(engine.state.tempo + 2)
+        handled = true
+        break
+      case 'ArrowUp':
+        engine.setLayers(engine.state.layers + 1)
+        handled = true
+        break
+      case 'ArrowDown':
+        engine.setLayers(engine.state.layers - 1)
+        handled = true
+        break
+      case 'Space':
+        engine.cycleMood()
+        handled = true
+        break
+      default:
+        if (e.key >= '1' && e.key <= '5') {
+          engine.playSfx(Number(e.key) as SfxId)
+          handled = true
+        }
     }
-  })
+
+    if (handled) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
+  // Capture phase: run before range inputs, buttons, and select handle arrows/space.
+  window.addEventListener('keydown', onShortcutKey, { capture: true })
 }
