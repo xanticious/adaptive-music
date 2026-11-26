@@ -1,6 +1,6 @@
 # Adaptive Orchestra (prototype)
 
-Browser prototype for **adaptive in-game music**: layered orchestral stems, live tempo, mode/mood changes, and one-shot SFX. Built with Vite, Tone.js, and [soundfont-player](https://github.com/danigb/soundfont-player) (MusyngKite GM set).
+Browser prototype for **adaptive in-game music**: layered stems (heartbeat → pad → synth melody → drums → harmony → tutti), queued mood changes with bar interludes, and gameplay SFX. Built with Vite and Tone.js.
 
 **Live site** (after enabling GitHub Pages): `https://xanticious.github.io/adaptive-music/`
 
@@ -10,8 +10,8 @@ Browser prototype for **adaptive in-game music**: layered orchestral stems, live
 |--------|--------|
 | **← / →** | Tempo (BPM) |
 | **↑ / ↓** | Layer intensity (0 = silence … 7 = tutti) |
-| **Space** or **Cycle mood** | Rotate mood (major, minor, modes…) |
-| **1–5** or SFX buttons | One-shots (timpani, cymbal, horns, etc.) |
+| **Space** or **Cycle mood** | Queue next mood (applies after a one-bar interlude) |
+| **1–5** or SFX buttons | Coin, damage, jump, item, low-health sting |
 
 Click **Start / resume** once to unlock audio (browser policy).
 

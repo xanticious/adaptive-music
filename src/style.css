@@ -38,9 +38,21 @@ body {
 }
 
 .lede {
-  margin: 0 0 1.5rem;
+  margin: 0 0 0.75rem;
   color: var(--muted);
   font-size: 0.95rem;
+}
+
+.now-playing {
+  margin: 0 0 1.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0e1218;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .card {
@@ -128,6 +140,43 @@ select {
   border: 1px solid var(--border);
   background: #1e2633;
   color: var(--text);
+}
+
+.mix h2 {
+  margin: 0 0 0.85rem;
+  font-size: 1.05rem;
+}
+
+.master-mix {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.mix-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mix-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.mix-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.mix-row output {
+  width: 2.75rem;
+  text-align: right;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .sfx h2 {
