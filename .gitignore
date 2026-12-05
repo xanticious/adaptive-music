@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Local music assets (keep folder via .gitkeep)
+/data/soundfonts/*
+!/data/soundfonts/.gitkeep
+/data/songs/*
+!/data/songs/.gitkeep
+/data/**/*.sf2
+/data/**/*.sf3
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

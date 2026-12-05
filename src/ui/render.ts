@@ -1,32 +1,106 @@
 import type { AdaptiveEngine, EngineState } from '../audio/AdaptiveEngine'
-import {
-  LAYER_LABELS,
-  MAX_LAYERS,
-  MAX_TEMPO,
-  MIN_LAYERS,
-  MIN_TEMPO,
-  MOODS,
-  SFX_LABELS,
-  type SfxId,
-} from '../audio/types'
-import type { MixLayer } from '../audio/layerMix'
-import { MIX_LAYER_LABELS } from '../audio/layerMix'
+import { MAX_TEMPO, MIN_TEMPO, SFX_LABELS, type SfxId } from '../audio/types'
+import { renderTierThermometerMarkup, updateTierThermometer } from './tierThermometer'
+import { mixInstrumentsForCompiledTier, type MixInstrument } from '../audio/tierMix'
+import { getSongById } from '../audio/songs'
 import { formatPlayheadStatus, formatTransportHint } from './playheadStatus'
-
-const MIX_LAYERS = [1, 2, 3, 4, 5, 6, 7, 8] as const satisfies readonly MixLayer[]
+import { listSongs, addFileSong, songFromJson, type SongFileJson } from '../audio/songs'
 
 function pct(linear: number): string {
   return `${Math.round(linear * 100)}%`
 }
 
+function setSetupControlsLocked(
+  root: HTMLElement,
+  locked: boolean,
+  songSelect: HTMLSelectElement,
+  tempoEl: HTMLInputElement
+): void {
+  songSelect.disabled = locked
+  tempoEl.disabled = locked
+  root.querySelector<HTMLLabelElement>('.file-btn')?.classList.toggle('is-disabled', locked)
+  const fileInput = root.querySelector<HTMLInputElement>('#song-file')
+  if (fileInput) fileInput.disabled = locked
+}
+
 export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
+  let mixTier = engine.state.tier
+  let songs = listSongs()
+
+  const renderMixRows = () => {
+    const host = root.querySelector<HTMLDivElement>('#mix-tier-rows')!
+    const song = getSongById(engine.state.songId)
+    const compiledTier = song?.compiled.tiers[mixTier - 1]
+    const instruments = compiledTier ? mixInstrumentsForCompiledTier(compiledTier) : []
+    host.innerHTML = instruments
+      .map((instrument) => {
+        const v = engine.state.tierVolumes[mixTier]?.[instrument] ?? 0.5
+        return `
+        <label class="mix-row">
+          <span class="mix-label">${instrument}</span>
+          <input
+            type="range"
+            class="tier-inst-volume"
+            data-tier="${mixTier}"
+            data-instrument="${instrument}"
+            min="0"
+            max="100"
+            step="1"
+            value="${Math.round(v * 100)}"
+          />
+          <output class="tier-inst-val" data-tier="${mixTier}" data-instrument="${instrument}">${pct(v)}</output>
+        </label>`
+      })
+      .join('')
+
+    host.querySelectorAll<HTMLInputElement>('.tier-inst-volume').forEach((input) => {
+      input.addEventListener('input', () => {
+        const tier = Number(input.dataset.tier)
+        const instrument = input.dataset.instrument as MixInstrument
+        const linear = Number(input.value) / 100
+        root.querySelector<HTMLOutputElement>(
+          `.tier-inst-val[data-tier="${tier}"][data-instrument="${instrument}"]`
+        )!.textContent = pct(linear)
+        engine.setTierInstrumentVolume(tier, instrument, linear)
+      })
+    })
+  }
+
+  const refreshSongSelect = () => {
+    songs = listSongs()
+    const sel = root.querySelector<HTMLSelectElement>('#song-select')!
+    const current = engine.state.songId
+    sel.innerHTML = songs
+      .map((s) => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${s.name}</option>`)
+      .join('')
+  }
+
   root.innerHTML = `
     <div class="shell">
       <header>
         <h1>Adaptive Score</h1>
-        <p class="lede">Game music prototype — layered stems, queued mood changes with bar interludes, and gameplay SFX.</p>
+        <p class="lede">Song-driven adaptive score — JSON defines tiers, transitions, and endings. GeneralUser GS playback.</p>
         <p id="now-playing" class="now-playing" aria-live="polite" role="status">${formatPlayheadStatus(engine.state)}</p>
       </header>
+
+      <section class="song card">
+        <p class="hint song-setup-hint">Pick song and tempo before pressing Start — both lock for the session until Stop.</p>
+        <label class="control song-picker">
+          <span>Song</span>
+          <select id="song-select" aria-label="Song"></select>
+        </label>
+        <label class="control">
+          <span>Tempo</span>
+          <input type="range" id="tempo" min="${MIN_TEMPO}" max="${MAX_TEMPO}" value="${engine.state.tempo}" />
+          <output id="tempo-val">${engine.state.tempo} BPM</output>
+        </label>
+        <div class="song-actions">
+          <label class="file-btn">
+            Add song JSON…
+            <input type="file" id="song-file" accept=".json,application/json" hidden />
+          </label>
+        </div>
+      </section>
 
       <section class="transport card">
         <button type="button" id="btn-start" class="primary">Start / resume</button>
@@ -35,25 +109,15 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
       </section>
 
       <section class="controls card">
-        <label class="control">
-          <span>Tempo <kbd>←</kbd> <kbd>→</kbd></span>
-          <input type="range" id="tempo" min="${MIN_TEMPO}" max="${MAX_TEMPO}" value="${engine.state.tempo}" />
-          <output id="tempo-val">${engine.state.tempo} BPM</output>
-        </label>
+        <div id="tier-panel-host">${renderTierThermometerMarkup(engine.compiled.maxTier)}</div>
+      </section>
 
-        <label class="control">
-          <span>Layers <kbd>↑</kbd> <kbd>↓</kbd></span>
-          <input type="range" id="layers" min="${MIN_LAYERS}" max="${MAX_LAYERS}" step="1" value="${engine.state.layers}" />
-          <output id="layers-val">${LAYER_LABELS[engine.state.layers]}</output>
-        </label>
-
-        <div class="mood-row">
-          <span>Mood <kbd>Space</kbd> (queued at next bar)</span>
-          <button type="button" id="mood-cycle" class="mood-btn">Cycle mood</button>
-          <select id="mood-select" aria-label="Mood">
-            ${MOODS.map((m, i) => `<option value="${i}" ${i === 0 ? 'selected' : ''}>${m}</option>`).join('')}
-          </select>
-        </div>
+      <section class="scenario card">
+        <h2>Transition test script</h2>
+        <p class="hint">Notation: <code>bar.beat</code> (optional <code>.sixteenth</code>). Commands: <code>Transition to Tier N</code>, <code>Stop</code> / <code>Stop at 4.1</code> (two-beat ending tag), <code>Rest</code> / <code>Rest at 4.1</code> (pause transport).</p>
+        <textarea id="scenario" rows="4" spellcheck="false">Start on Tier 3 at 3.1 till 4.3
+Transition to Tier 1</textarea>
+        <button type="button" id="scenario-run">Run scenario</button>
       </section>
 
       <section class="mix card">
@@ -63,25 +127,12 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
           <input type="range" id="master-volume" min="0" max="100" step="1" value="${Math.round(engine.state.masterVolume * 100)}" />
           <output id="master-volume-val">${pct(engine.state.masterVolume)}</output>
         </label>
-        <div class="mix-grid">
-          ${MIX_LAYERS.map((layer) => {
-            const v = engine.state.layerVolumes[layer] ?? 1
-            return `
-            <label class="mix-row">
-              <span class="mix-label">${MIX_LAYER_LABELS[layer - 1]}</span>
-              <input
-                type="range"
-                class="layer-volume"
-                data-layer="${layer}"
-                min="0"
-                max="100"
-                step="1"
-                value="${Math.round(v * 100)}"
-              />
-              <output class="layer-volume-val" data-layer="${layer}">${pct(v)}</output>
-            </label>`
-          }).join('')}
-        </div>
+        <label class="control">
+          <span>Tier</span>
+          <select id="mix-tier"></select>
+        </label>
+        <div id="mix-tier-rows" class="mix-grid"></div>
+        <button type="button" id="copy-mix-json">Copy tier mix JSON</button>
       </section>
 
       <section class="sfx card">
@@ -96,29 +147,58 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
         </div>
       </section>
 
-      <section class="legend card">
-        <h2>Layer map</h2>
-        <ol>
-          ${LAYER_LABELS.map((l) => `<li>${l}</li>`).join('')}
-        </ol>
-        <p class="hint">Pad keeps time when layer ≥ 2 (fades with layer slider). Beat counter is quarter notes (bar.beat).</p>
-      </section>
-
-      <footer>
-        <p>Mood changes queue to the next bar boundary, then a one-bar interlude bridges into the new mode.</p>
-      </footer>
+      <footer class="hint">Tier changes use 1–2 beat interludes immediately, including mid-bar.</footer>
     </div>
   `
 
   const tempoEl = root.querySelector<HTMLInputElement>('#tempo')!
-  const layersEl = root.querySelector<HTMLInputElement>('#layers')!
   const tempoVal = root.querySelector<HTMLOutputElement>('#tempo-val')!
-  const layersVal = root.querySelector<HTMLOutputElement>('#layers-val')!
   const statusEl = root.querySelector<HTMLSpanElement>('#status')!
   const nowPlayingEl = root.querySelector<HTMLElement>('#now-playing')!
-  const moodSelect = root.querySelector<HTMLSelectElement>('#mood-select')!
   const masterVolEl = root.querySelector<HTMLInputElement>('#master-volume')!
   const masterVolVal = root.querySelector<HTMLOutputElement>('#master-volume-val')!
+  const songSelect = root.querySelector<HTMLSelectElement>('#song-select')!
+  const mixTierSelect = root.querySelector<HTMLSelectElement>('#mix-tier')!
+
+  const refreshMixTierSelect = () => {
+    const max = engine.compiled.maxTier
+    mixTierSelect.innerHTML = Array.from({ length: max }, (_, i) => {
+      const t = i + 1
+      const label = engine.compiled.tiers[t - 1]?.name ?? `Tier ${t}`
+      return `<option value="${t}">${label}</option>`
+    }).join('')
+    if (mixTier > max) mixTier = 1
+    mixTierSelect.value = String(mixTier)
+  }
+
+  const wireTierThermometerClicks = () => {
+    root.querySelectorAll<HTMLElement>('.tier-thermo-mark').forEach((el) => {
+      const go = () => engine.transitionToTier(Number(el.dataset.tier))
+      el.addEventListener('click', go)
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          go()
+        }
+      })
+    })
+  }
+
+  const refreshTierPanel = () => {
+    const host = root.querySelector<HTMLDivElement>('#tier-panel-host')!
+    host.innerHTML = renderTierThermometerMarkup(engine.compiled.maxTier)
+    wireTierThermometerClicks()
+    root.querySelector('#tier-up')!.addEventListener('click', () => engine.tierUp())
+    root.querySelector('#tier-down')!.addEventListener('click', () => engine.tierDown())
+    root.querySelector('#tier-reset')!.addEventListener('click', () => engine.resetToTier1())
+    updateTierThermometer(root, engine.state.tier, engine.compiled)
+  }
+
+  refreshMixTierSelect()
+  refreshSongSelect()
+  renderMixRows()
+  refreshTierPanel()
+  setSetupControlsLocked(root, engine.state.sessionActive, songSelect, tempoEl)
 
   const refreshPlayhead = (s: EngineState) => {
     nowPlayingEl.textContent = formatPlayheadStatus(s)
@@ -127,13 +207,12 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
 
   engine.onStateChange = (s: EngineState) => {
     tempoEl.value = String(s.tempo)
-    layersEl.value = String(s.layers)
     tempoVal.textContent = `${s.tempo} BPM`
-    layersVal.textContent = LAYER_LABELS[s.layers] ?? String(s.layers)
-    if (!s.pendingMood || s.moodIndex === MOODS.indexOf(s.mood)) {
-      moodSelect.selectedIndex = s.moodIndex
-    } else if (s.pendingMood) {
-      moodSelect.value = String(MOODS.indexOf(s.pendingMood))
+    updateTierThermometer(root, s.tier, engine.compiled)
+    setSetupControlsLocked(root, s.sessionActive, songSelect, tempoEl)
+
+    if (document.activeElement !== songSelect) {
+      songSelect.value = s.songId
     }
 
     refreshPlayhead(s)
@@ -143,14 +222,18 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
       masterVolVal.textContent = pct(s.masterVolume)
     }
 
-    root.querySelectorAll<HTMLInputElement>('.layer-volume').forEach((input) => {
-      const layer = Number(input.dataset.layer) as MixLayer
-      if (document.activeElement === input) return
-      const linear = s.layerVolumes[layer] ?? 1
-      input.value = String(Math.round(linear * 100))
-      root.querySelector<HTMLOutputElement>(`.layer-volume-val[data-layer="${layer}"]`)!.textContent =
-        pct(linear)
-    })
+    if (mixTier === s.tier) {
+      root.querySelectorAll<HTMLInputElement>('.tier-inst-volume').forEach((input) => {
+        if (document.activeElement === input) return
+        const tier = Number(input.dataset.tier)
+        const instrument = input.dataset.instrument as MixInstrument
+        const linear = s.tierVolumes[tier]?.[instrument] ?? 0.5
+        input.value = String(Math.round(linear * 100))
+        root.querySelector<HTMLOutputElement>(
+          `.tier-inst-val[data-tier="${tier}"][data-instrument="${instrument}"]`
+        )!.textContent = pct(linear)
+      })
+    }
   }
 
   masterVolEl.addEventListener('input', () => {
@@ -159,26 +242,51 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
     engine.setMasterVolume(linear)
   })
 
-  root.querySelectorAll<HTMLInputElement>('.layer-volume').forEach((input) => {
-    input.addEventListener('input', () => {
-      const layer = Number(input.dataset.layer) as MixLayer
-      const linear = Number(input.value) / 100
-      root.querySelector<HTMLOutputElement>(`.layer-volume-val[data-layer="${layer}"]`)!.textContent =
-        pct(linear)
-      engine.setLayerVolume(layer, linear)
-    })
-  })
-
   root.querySelector('#btn-start')!.addEventListener('click', () => {
     void engine.start()
   })
   root.querySelector('#btn-stop')!.addEventListener('click', () => engine.stop())
 
-  tempoEl.addEventListener('input', () => engine.setTempo(Number(tempoEl.value)))
-  layersEl.addEventListener('input', () => engine.setLayers(Number(layersEl.value)))
+  tempoEl.addEventListener('input', () => {
+    if (tempoEl.disabled) return
+    engine.setTempo(Number(tempoEl.value))
+  })
 
-  root.querySelector('#mood-cycle')!.addEventListener('click', () => engine.cycleMood())
-  moodSelect.addEventListener('change', () => engine.setMoodByIndex(Number(moodSelect.value)))
+  songSelect.addEventListener('change', () => {
+    engine.setSongById(songSelect.value)
+    refreshTierPanel()
+    refreshMixTierSelect()
+    renderMixRows()
+  })
+
+  root.querySelector<HTMLInputElement>('#song-file')!.addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    const text = await file.text()
+    const json = JSON.parse(text) as SongFileJson
+    const id = `file:${file.name}`
+    addFileSong(songFromJson(id, json, 'file'))
+    refreshSongSelect()
+    engine.setSongById(id)
+  })
+
+  mixTierSelect.addEventListener('change', () => {
+    mixTier = Number(mixTierSelect.value)
+    renderMixRows()
+  })
+
+  root.querySelector('#copy-mix-json')!.addEventListener('click', async () => {
+    const payload = {
+      tier: mixTier,
+      volumes: engine.state.tierVolumes[mixTier] ?? {},
+    }
+    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+  })
+
+  root.querySelector('#scenario-run')!.addEventListener('click', () => {
+    const script = root.querySelector<HTMLTextAreaElement>('#scenario')!.value
+    engine.runScenario(script)
+  })
 
   root.querySelectorAll<HTMLButtonElement>('[data-sfx]').forEach((btn) => {
     btn.addEventListener('click', () => engine.playSfx(Number(btn.dataset.sfx) as SfxId))
@@ -188,24 +296,16 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
     let handled = false
 
     switch (e.code) {
-      case 'ArrowLeft':
-        engine.setTempo(engine.state.tempo - 2)
-        handled = true
-        break
-      case 'ArrowRight':
-        engine.setTempo(engine.state.tempo + 2)
-        handled = true
-        break
       case 'ArrowUp':
-        engine.setLayers(engine.state.layers + 1)
+        engine.tierUp()
         handled = true
         break
       case 'ArrowDown':
-        engine.setLayers(engine.state.layers - 1)
+        engine.tierDown()
         handled = true
         break
-      case 'Space':
-        engine.cycleMood()
+      case 'Home':
+        engine.resetToTier1()
         handled = true
         break
       default:

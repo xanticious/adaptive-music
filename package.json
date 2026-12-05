@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "generate:songs": "node scripts/generate-songs.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@tonejs/midi": "^2.0.28",
+    "spessasynth_lib": "^4.4.12",
     "tone": "^15.1.22"
   }
 }

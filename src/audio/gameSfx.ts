@@ -1,6 +1,5 @@
 import * as Tone from 'tone'
-import { degreeToMidi } from './scales'
-import type { Mood } from './types'
+import { degreeToMidi, parseKey } from './scales'
 import type { SfxId } from './types'
 
 let coinSynth: Tone.PolySynth | null = null
@@ -70,10 +69,10 @@ function ensureSfx(): void {
   warnSynth.volume.value = -14
 }
 
-export function playGameSfx(id: SfxId, mood: Mood): void {
+export function playGameSfx(id: SfxId, songKey: string): void {
   ensureSfx()
   const t = Tone.now()
-  const root = degreeToMidi(mood, 0, 1)
+  const root = degreeToMidi(parseKey(songKey), 0, 1)
 
   switch (id) {
     case 1: {

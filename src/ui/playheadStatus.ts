@@ -1,25 +1,25 @@
 import type { EngineState } from '../audio/AdaptiveEngine'
-import type { Mood } from '../audio/types'
-
-export function formatMoodLabel(mood: Mood): string {
-  return mood.replace(/\s*·\s*/g, ' – ')
-}
+import { getSongById } from '../audio/songs'
 
 export function formatPlayheadStatus(s: EngineState): string {
+  const song = getSongById(s.songId)
+  const tierName = song?.compiled.tiers[s.tier - 1]?.name ?? `Tier ${s.tier}`
+
   if (!s.playing) {
     if (!s.ready) return 'Idle — press Start to hear the score'
-    return `Stopped — ${formatMoodLabel(s.mood)}`
+    const desc = s.songDescription ? ` — ${s.songDescription}` : ''
+    return `Stopped — ${s.songName}${desc} · ${tierName}`
   }
 
   const barBeat = `bar ${s.bar}.${s.beat}`
-  const core = `${formatMoodLabel(s.mood)} — ${barBeat}`
+  const core = `${s.songName} · ${tierName} — ${barBeat}`
 
-  if (s.interlude && s.interludeTarget) {
-    return `${core} — interlude to ${formatMoodLabel(s.interludeTarget)}`
+  if (s.ending) {
+    return `${core} — ending`
   }
 
-  if (s.pendingMood && s.pendingMood !== s.mood) {
-    return `${core} — next: ${formatMoodLabel(s.pendingMood)}`
+  if (s.interlude && s.interludeTargetTier !== null) {
+    return `${core} — transition → Tier ${s.interludeTargetTier}`
   }
 
   return core
@@ -27,7 +27,8 @@ export function formatPlayheadStatus(s: EngineState): string {
 
 export function formatTransportHint(s: EngineState): string {
   if (!s.playing) {
-    return s.ready ? 'Transport stopped' : 'Audio context not started'
+    const sf = s.soundfontStatus
+    return s.ready ? `Transport stopped · ${sf}` : 'Audio context not started'
   }
-  return `Layer ${s.layers} · ${s.tempo} BPM`
+  return `Tier ${s.tier}/${s.maxTier} · ${s.tempo} BPM · ${s.soundfontStatus}`
 }
