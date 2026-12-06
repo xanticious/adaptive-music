@@ -35,11 +35,25 @@ export interface TransitionJson {
   from: number
   to: number
   interlude: string
+  /** Quarter-length beat position, e.g. "4.1". Omitted means any beat for this pair. */
+  at?: string
 }
 
 export interface EndingJson {
+  name?: string
   lengthBeats: number
   notes: NoteEventJson[]
+}
+
+export interface InterludeDefaultsJson {
+  song: string
+  byFromTier?: Record<string, string>
+}
+
+export interface EndingAssignmentJson {
+  tier?: number
+  at: string
+  ending: string
 }
 
 export interface SongFileJson {
@@ -50,7 +64,9 @@ export interface SongFileJson {
   loopLengthBars: number
   tiers: SongTierJson[]
   interludes?: Record<string, InterludeJson>
-  /** Keys are bar.beat, e.g. "4.1". Use "*" for fallback. */
+  interludeDefaults?: InterludeDefaultsJson
   transitions?: TransitionJson[]
   endings?: Record<string, EndingJson>
+  endingAssignments?: EndingAssignmentJson[]
+  endingFallback?: string
 }

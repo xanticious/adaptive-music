@@ -6,10 +6,11 @@ import type {
   NoteEventJson,
   SongFileJson,
   SongTierJson,
-  TransitionJson,
 } from './songSchema'
-import { barBeatToTick, beatsToTicks, formatBarBeatKey, ticksPerBar } from './songTiming'
+import { barBeatToTick, beatsToTicks, ticksPerBar } from './songTiming'
 import type { MixInstrument } from './tierMix'
+import { resolveEndingId, resolveInterludeId, type SongLookupIndex } from '../model/lookup'
+import { buildLookupFromSongFile } from '../model/lookupWire'
 
 export interface CompiledTier {
   index: number
@@ -48,14 +49,26 @@ export interface CompiledSong {
   tiers: CompiledTier[]
   maxTier: number
   interludes: Map<string, CompiledInterlude>
-  transitions: Map<string, string>
-  endings: CompiledEnding[]
+  endings: Map<string, CompiledEnding>
+  lookup: SongLookupIndex
   chordSemitones: [number, number, number]
+}
+
+function bakeNoteMidi(raw: NoteEventJson, key: ParsedKey): number | null {
+  if (raw.midi !== undefined) return Math.max(0, Math.min(127, Math.round(raw.midi)))
+  if (raw.pitch !== undefined) {
+    const parsed = parsePitchToMidi(raw.pitch)
+    if (parsed !== null) return parsed
+  }
+  if (raw.degree !== undefined) {
+    return degreeToMidi(key, raw.degree, raw.octave ?? 0)
+  }
+  return null
 }
 
 function compileNote(
   raw: NoteEventJson,
-  _key: ParsedKey,
+  key: ParsedKey,
   barTicks: number,
   loopTicks: number
 ): ScheduledNote {
@@ -67,14 +80,8 @@ function compileNote(
     duration: raw.duration,
     gain: raw.gain,
   }
-  if (raw.midi !== undefined) note.absoluteMidi = raw.midi
-  else if (raw.pitch !== undefined) {
-    const midi = parsePitchToMidi(raw.pitch)
-    if (midi !== null) note.absoluteMidi = midi
-  } else if (raw.degree !== undefined) {
-    note.degree = raw.degree
-    note.octaveOffset = raw.octave ?? 0
-  }
+  const midi = bakeNoteMidi(raw, key)
+  if (midi !== null) note.absoluteMidi = midi
   return note
 }
 
@@ -121,6 +128,7 @@ export function compileSong(raw: SongFileJson): CompiledSong {
   const barTicks = ticksPerBar(raw.timeSignature)
   const loopLengthBars = Math.max(1, raw.loopLengthBars)
   const loopTicks = barTicks * loopLengthBars
+  const lookup = buildLookupFromSongFile(raw)
 
   const interludeSource: Record<string, InterludeJson> = {
     default: defaultInterlude(),
@@ -140,33 +148,21 @@ export function compileSong(raw: SongFileJson): CompiledSong {
     })
   }
 
-  const transitions = new Map<string, string>()
-  const explicit: TransitionJson[] = raw.transitions ?? []
-  for (const t of explicit) {
-    transitions.set(`${t.from}->${t.to}`, t.interlude)
-  }
-  const maxTier = Math.max(1, raw.tiers.length)
-
-  for (let from = 1; from <= maxTier; from++) {
-    for (let to = 1; to <= maxTier; to++) {
-      if (from === to) continue
-      const keyId = `${from}->${to}`
-      if (!transitions.has(keyId)) transitions.set(keyId, 'default')
-    }
-  }
-
   const endingSource: Record<string, EndingJson> = {
     '*': defaultEnding(),
     ...raw.endings,
   }
-  const endings: CompiledEnding[] = Object.entries(endingSource).map(([k, end]) => ({
-    key: k,
-    lengthTicks: beatsToTicks(end.lengthBeats),
-    notes: compileNotes(end.notes, key, barTicks, loopTicks).map((n) => ({
-      ...n,
-      interludeOnly: true,
-    })),
-  }))
+  const endings = new Map<string, CompiledEnding>()
+  for (const [id, end] of Object.entries(endingSource)) {
+    endings.set(id, {
+      key: id,
+      lengthTicks: beatsToTicks(end.lengthBeats),
+      notes: compileNotes(end.notes, key, barTicks, loopTicks).map((n) => ({
+        ...n,
+        interludeOnly: true,
+      })),
+    })
+  }
 
   const tiers: CompiledTier[] = raw.tiers.map((tier, idx) => {
     const pattern = compileNotes(tier.notes, key, barTicks, loopTicks)
@@ -207,8 +203,8 @@ export function compileSong(raw: SongFileJson): CompiledSong {
     tiers,
     maxTier: tiers.length,
     interludes,
-    transitions,
     endings,
+    lookup,
     chordSemitones: chordSemitonesForKey(key),
   }
 }
@@ -216,19 +212,27 @@ export function compileSong(raw: SongFileJson): CompiledSong {
 export function resolveTransitionInterlude(
   song: CompiledSong,
   fromTier: number,
-  toTier: number
+  toTier: number,
+  bar: number,
+  beat: number
 ): CompiledInterlude {
-  const id = song.transitions.get(`${fromTier}->${toTier}`) ?? 'default'
+  const id = resolveInterludeId(song.lookup, fromTier, toTier, bar, beat)
   return song.interludes.get(id) ?? song.interludes.get('default')!
 }
 
-export function resolveEnding(song: CompiledSong, bar: number, beat: number): CompiledEnding {
-  const exact = formatBarBeatKey(bar, beat)
-  const found =
-    song.endings.find((e) => e.key === exact) ??
-    song.endings.find((e) => e.key === '*') ??
-    song.endings[0]
-  return found!
+export function resolveEnding(
+  song: CompiledSong,
+  tier: number,
+  bar: number,
+  beat: number
+): CompiledEnding {
+  const id = resolveEndingId(song.lookup, tier, bar, beat)
+  const found = song.endings.get(id)
+  if (found) return found
+  const wildcard = song.endings.get('*')
+  if (wildcard) return wildcard
+  const first = song.endings.values().next().value
+  return first!
 }
 
 export function resolveNoteMidi(song: CompiledSong, note: ScheduledNote): number {

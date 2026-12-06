@@ -30,7 +30,21 @@ Choose **song** and **tempo** before **Start** — both stay locked until **Stop
 ```bash
 npm install
 npm run dev
+npm test
+npm run lint
 ```
+
+The app boots through React (`src/main.tsx` → `src/player/PlayerHost.tsx`) and still mounts the existing player UI.
+
+### Verification
+
+Formal contracts for core editor model functions use [LemmaScript](https://github.com/midspiral/LemmaScript) and **Dafny 4.x**. `npm run verify` prepends `DAFNY_HOME` (default on Windows: `D:\Programs\dafny`) to `PATH` for that command only — you do **not** need a global PATH entry unless you want to run `dafny` directly in a shell.
+
+```bash
+npm run verify
+```
+
+Set `DAFNY_HOME` if Dafny lives elsewhere (for example `export DAFNY_HOME=/opt/dafny` on Linux).
 
 ## Deploy (GitHub Pages)
 

@@ -7,15 +7,36 @@
     "dev": "vite",
     "generate:songs": "node scripts/generate-songs.mjs",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "node scripts/with-dafny-env.mjs npx lsc check --backend=dafny",
+    "verify:regen": "node scripts/with-dafny-env.mjs npx lsc regen --backend=dafny"
   },
   "devDependencies": {
-    "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "lemmascript": "^0.6.18",
+    "prettier": "^3.10.2",
+    "typescript": "~5.8.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@tonejs/midi": "^2.0.28",
+    "@xstate/react": "^6.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "spessasynth_lib": "^4.4.12",
-    "tone": "^15.1.22"
+    "tone": "^15.1.22",
+    "xstate": "^5.33.5"
   }
 }

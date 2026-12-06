@@ -267,7 +267,7 @@ export class AdaptiveEngine {
     const barTicks = this.barTicks()
     const tickInLoop = this.loopPosition % loopTicks
   const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
-    const ending = resolveEnding(this.activeSong.compiled, bar, beat)
+    const ending = resolveEnding(this.activeSong.compiled, this.state.tier, bar, beat)
 
     this.endPattern = ending.notes.map((n) => ({
       ...n,
@@ -469,10 +469,14 @@ export class AdaptiveEngine {
 
     const loopTicks = this.loopTicks()
     const tickInLoop = this.loopPosition % loopTicks
+    const barTicks = this.barTicks()
+    const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
     const il = resolveTransitionInterlude(
       this.activeSong.compiled,
       this.state.tier,
-      clamped
+      clamped,
+      bar,
+      beat
     )
 
     this.tierBeforeInterlude = this.state.tier
