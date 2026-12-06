@@ -2,17 +2,24 @@
 
 datatype Option<T> = None | Some(value: T)
 
-function {:axiom} noteStartTick(note: i__type, timeSignature: string): int
-
 function {:axiom} ticksPerBar(timeSignature: string): int
 
 function {:axiom} barBeatToTick(bar: int, beat: int, sixteenthInBeat: int, barTicks: int): int
 
-type i__type(==)
-
 datatype Note = Note(bar: int, beat: int, sixteenth: int, role: InstrumentRole, midi: int, duration: int, gain: Option<int>)
 
 datatype InstrumentRole = melody | kick | hat | snare | harmony | bass | tutti | strings_pad | cello | horns | organ | synth_lead | woodwinds | sax
+
+function startTick(note: Note, timeSignature: string): int
+{
+  var barTicks := ticksPerBar(timeSignature);
+  barBeatToTick(note.bar, note.beat, note.sixteenth, barTicks)
+}
+
+function tierNotesAfterMeterWipe(i_notes: seq<Note>): seq<Note>
+{
+  []
+}
 
 method trimNotesInContainer(notes: seq<Note>, containerTicks: int, timeSignature: string) returns (res: seq<Note>)
 {
@@ -22,13 +29,14 @@ method trimNotesInContainer(notes: seq<Note>, containerTicks: int, timeSignature
     invariant (i_note_idx <= |notes|)
   {
     var note := notes[i_note_idx];
-    var start := noteStartTick(note, timeSignature);
-    if !((start >= containerTicks)) {
-      var end := (start + note.duration);
+    var i_t0 := startTick(note, timeSignature);
+    var tick := i_t0;
+    if !((tick >= containerTicks)) {
+      var end := (tick + note.duration);
       if (end <= containerTicks) {
         kept := (kept + [note]);
       } else {
-        var newDur := (containerTicks - start);
+        var newDur := (containerTicks - tick);
         if (newDur >= 1) {
           kept := (kept + [note.(duration := newDur)]);
         }

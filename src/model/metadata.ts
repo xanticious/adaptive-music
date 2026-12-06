@@ -1,5 +1,5 @@
 import { beatsPerBar, clipContainerTicks, tierContainerTicks } from './timing'
-import { trimNotesInContainer } from './metadataTrim'
+import { tierNotesAfterMeterWipe, trimNotesInContainer } from './metadataTrim'
 import type { EditResult, Note, SongDocument } from './types'
 
 function wipeAllNotes(doc: SongDocument): SongDocument {
@@ -13,7 +13,7 @@ function wipeAllNotes(doc: SongDocument): SongDocument {
   }
   return {
     ...doc,
-    tiers: doc.tiers.map((tier) => ({ ...tier, notes: [] })),
+    tiers: doc.tiers.map((tier) => ({ ...tier, notes: tierNotesAfterMeterWipe(tier.notes) })),
     interludes,
     endings,
   }

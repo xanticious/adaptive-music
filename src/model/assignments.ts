@@ -1,13 +1,17 @@
+import {
+  endingSlotTaken,
+  interludeSlotTaken,
+} from './assignmentsSlot'
 import { newAssignmentId } from './ids'
-import type { BarBeat, EditResult, InterludeAssignment, SongDocument } from './types'
+import type { EditResult, InterludeAssignment, SongDocument } from './types'
 
-function interludeSlotKey(from: number, to: number, at?: BarBeat): string {
-  return at ? `${from}->${to}@${at.bar}.${at.beat}` : `${from}->${to}`
-}
-
-function endingSlotKey(tier: number | undefined, at: BarBeat): string {
-  return tier === undefined ? `*@${at.bar}.${at.beat}` : `${tier}@${at.bar}.${at.beat}`
-}
+export {
+  endingSlotKey,
+  endingSlotTaken,
+  interludeSlotKey,
+  interludeSlotTaken,
+} from './assignmentsSlot'
+export type { EndingSlotRow, InterludeSlotRow } from './assignmentsSlot'
 
 export function addInterludeAssignment(
   doc: SongDocument,
@@ -19,11 +23,7 @@ export function addInterludeAssignment(
   if (!doc.interludes[row.interludeId]) {
     return { ok: false, document: doc, error: 'Unknown interlude clip' }
   }
-  const slot = interludeSlotKey(row.fromTier, row.toTier, row.at)
-  const duplicate = doc.transitions.some(
-    (t) => interludeSlotKey(t.fromTier, t.toTier, t.at) === slot
-  )
-  if (duplicate) {
+  if (interludeSlotTaken(doc.transitions, row)) {
     return { ok: false, document: doc, error: 'Slot already assigned' }
   }
   return {
@@ -42,11 +42,7 @@ export function addEndingAssignment(
   if (!doc.endings[row.endingId]) {
     return { ok: false, document: doc, error: 'Unknown ending clip' }
   }
-  const slot = endingSlotKey(row.tier, row.at)
-  const duplicate = doc.endingAssignments.some(
-    (t) => endingSlotKey(t.tier, t.at) === slot
-  )
-  if (duplicate) {
+  if (endingSlotTaken(doc.endingAssignments, row)) {
     return { ok: false, document: doc, error: 'Slot already assigned' }
   }
   return {

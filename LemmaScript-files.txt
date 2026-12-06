@@ -1,1 +1,4 @@
 src/model/lookup.ts
+src/model/assignmentsSlot.ts
+src/model/metadataTrim.ts
+src/model/notesCore.ts

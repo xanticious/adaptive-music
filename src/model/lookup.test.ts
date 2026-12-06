@@ -35,9 +35,19 @@ describe('resolveInterludeId', () => {
   it('legacy demo uses pair map for every transition', () => {
     const raw = demoCalm as SongFileJson
     const index = buildLookupFromSongFile(raw)
-    for (let beat = 1; beat <= 4; beat++) {
-      const id = resolveInterludeId(index, 1, 2, 2, beat)
-      expect(id).toBe('default')
+    const compiled = compileSong(raw)
+    const maxTier = compiled.maxTier
+    for (let from = 1; from <= maxTier; from++) {
+      for (let to = 1; to <= maxTier; to++) {
+        if (from === to) continue
+        for (const bar of [1, 4]) {
+          for (let beat = 1; beat <= 4; beat++) {
+            const id = resolveInterludeId(index, from, to, bar, beat)
+            const clip = resolveTransitionInterlude(compiled, from, to, bar, beat).id
+            expect(id).toBe(clip)
+          }
+        }
+      }
     }
   })
 })
