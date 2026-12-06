@@ -28,6 +28,7 @@ function endingTierKey(tier: int, bar: int, beat: int): string
 }
 
 function resolveInterludeId(index: SongLookupIndex, fromTier: int, toTier: int, bar: int, beat: int): string
+  requires (|index.interludeSongDefault| > 0)
 {
   if (fromTier == toTier) then
     index.interludeSongDefault
@@ -50,6 +51,7 @@ function resolveInterludeId(index: SongLookupIndex, fromTier: int, toTier: int, 
 }
 
 function resolveEndingId(index: SongLookupIndex, tier: int, bar: int, beat: int): string
+  requires (|index.endingFallback| > 0)
 {
   if (endingTierKey(tier, bar, beat) in index.endingTierAt) then
     var i_tierSpecific_val := index.endingTierAt[endingTierKey(tier, bar, beat)];
@@ -60,4 +62,18 @@ function resolveEndingId(index: SongLookupIndex, tier: int, bar: int, beat: int)
       i_anyTier_val
     else
       index.endingFallback
+}
+
+lemma ResolveInterludeSameTier(index: SongLookupIndex, tier: int, bar: int, beat: int)
+  requires |index.interludeSongDefault| > 0
+  ensures resolveInterludeId(index, tier, tier, bar, beat) == index.interludeSongDefault
+{
+}
+
+lemma ResolveEndingUsesFallback(index: SongLookupIndex, tier: int, bar: int, beat: int)
+  requires |index.endingFallback| > 0
+  requires endingTierKey(tier, bar, beat) !in index.endingTierAt
+  requires formatBarBeatKey(bar, beat) !in index.endingAnyTierAt
+  ensures resolveEndingId(index, tier, bar, beat) == index.endingFallback
+{
 }

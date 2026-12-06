@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
-import { setLoopLengthBars, setTimeSignature } from './metadata'
-import { resizeNotesOnTier } from './notes'
+import { setLoopLengthBars, setTimeSignature } from './metadataEdit'
+import { resizeNotesOnTier } from './notesEdit'
 
 describe('setTimeSignature', () => {
   it('wipes notes when meter changes', () => {
@@ -17,6 +17,7 @@ describe('setTimeSignature', () => {
     if (result.ok) {
       expect(result.document.tiers[0]!.notes).toHaveLength(0)
       expect(result.document.timeSignature).toBe('3/4')
+      expect(result.document.tiers.length).toBe(doc.tiers.length)
     }
   })
 })

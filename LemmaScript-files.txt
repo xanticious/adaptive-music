@@ -1,4 +1,4 @@
 src/model/lookup.ts
-src/model/assignmentsSlot.ts
-src/model/metadataTrim.ts
-src/model/notesCore.ts
+src/model/assignments.ts
+src/model/metadata.ts
+src/model/notes.ts

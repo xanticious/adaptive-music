@@ -28,6 +28,7 @@ function endingTierKey(tier: int, bar: int, beat: int): string
 }
 
 function resolveInterludeId(index: SongLookupIndex, fromTier: int, toTier: int, bar: int, beat: int): string
+  requires (|index.interludeSongDefault| > 0)
 {
   if (fromTier == toTier) then
     index.interludeSongDefault
@@ -50,6 +51,7 @@ function resolveInterludeId(index: SongLookupIndex, fromTier: int, toTier: int, 
 }
 
 function resolveEndingId(index: SongLookupIndex, tier: int, bar: int, beat: int): string
+  requires (|index.endingFallback| > 0)
 {
   if (endingTierKey(tier, bar, beat) in index.endingTierAt) then
     var i_tierSpecific_val := index.endingTierAt[endingTierKey(tier, bar, beat)];

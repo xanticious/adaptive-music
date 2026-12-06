@@ -1,4 +1,4 @@
-import { trimClipNotes } from './metadata'
+import { trimClipNotes } from './metadataEdit'
 import { uniqueClipId } from './ids'
 import type { Clip, ClipId, EditResult, SongDocument } from './types'
 

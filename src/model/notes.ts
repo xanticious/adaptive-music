@@ -1,104 +1,53 @@
-import type { InstrumentRole } from '../audio/patterns'
-import { notesOverlap as coreOverlap, notesShareStart } from './notesCore'
-import { noteStartTick, tierContainerTicks } from './timing'
-import type { EditResult, Note, SongDocument, Tier } from './types'
+import { barBeatToTick, ticksPerBar } from '../audio/songTiming'
 
-export { notesShareStart } from './notesCore'
-export type { SpanNote } from './notesCore'
-
-export function chordGroupAt(
-  tier: Tier,
-  role: InstrumentRole,
-  at: { bar: number; beat: number; sixteenth: number }
-): Note[] {
-  const group: Note[] = []
-  for (const n of tier.notes) {
-    if (
-      n.role === role &&
-      n.bar === at.bar &&
-      n.beat === at.beat &&
-      n.sixteenth === at.sixteenth
-    ) {
-      group.push(n)
-    }
-  }
-  return group
+export interface SpanNote {
+  bar: number
+  beat: number
+  sixteenth: number
+  duration: number
+  role: string
+  midi: number
 }
 
-export function notesOverlap(a: Note, b: Note, timeSignature: string): boolean {
-  return coreOverlap(a, b, timeSignature)
+function startTick(note: SpanNote, timeSignature: string): number {
+  const barTicks = ticksPerBar(timeSignature)
+  return barBeatToTick(note.bar, note.beat, note.sixteenth, barTicks)
 }
 
-function replaceTierNotes(tier: Tier, notes: Note[]): Tier {
-  return { ...tier, notes }
+export function noteStartTickForSpan(note: SpanNote, timeSignature: string): number {
+  return startTick(note, timeSignature)
 }
 
-function updateTier(doc: SongDocument, tierIndex: number, tier: Tier): SongDocument {
-  const tiers = [...doc.tiers]
-  tiers[tierIndex] = tier
-  return { ...doc, tiers }
+export function notesShareStart(
+  notes: SpanNote[]
+): { bar: number; beat: number; sixteenth: number } | null {
+  if (notes.length === 0) return null
+  const first = notes[0]!
+  for (const n of notes) {
+    if (n.bar !== first.bar || n.beat !== first.beat || n.sixteenth !== first.sixteenth) return null
+  }
+  return { bar: first.bar, beat: first.beat, sixteenth: first.sixteenth }
 }
 
-function noteKey(n: Note): string {
-  return `${n.role}@${n.bar}.${n.beat}.${n.sixteenth}:${n.midi}`
+export function notesOverlap(a: SpanNote, b: SpanNote, timeSignature: string): boolean {
+  if (a.role !== b.role) return false
+  const aStart = startTick(a, timeSignature)
+  const bStart = startTick(b, timeSignature)
+  const aEnd = aStart + a.duration
+  const bEnd = bStart + b.duration
+  return aStart < bEnd && bStart < aEnd
 }
 
-export function resizeNotesOnTier(
-  doc: SongDocument,
-  tierIndex: number,
-  selection: Note[],
-  deltaDuration: number
-): EditResult {
-  if (selection.length === 0) return { ok: false, document: doc, error: 'Nothing selected' }
-  const role = selection[0]!.role
-  const start = notesShareStart(selection)
-  if (!start) return { ok: false, document: doc, error: 'Chord members must share a start' }
-  const duration0 = selection[0]!.duration
-  let sameDuration = true
-  for (const n of selection) {
-    if (n.duration !== duration0) sameDuration = false
-  }
-  if (!sameDuration) {
-    return { ok: false, document: doc, error: 'Chord members must share duration' }
-  }
-  const newDuration = duration0 + deltaDuration
-  if (newDuration < 1) return { ok: false, document: doc, error: 'Duration too short' }
-
-  const tier = doc.tiers[tierIndex]
-  if (!tier) return { ok: false, document: doc, error: 'Invalid tier' }
-  const group = chordGroupAt(tier, role, start)
-  const groupSet = new Set<string>()
-  for (const n of group) groupSet.add(noteKey(n))
-
-  const containerTicks = tierContainerTicks(doc.timeSignature, doc.loopLengthBars)
-  const startTick = noteStartTick(start, doc.timeSignature)
-  if (startTick + newDuration > containerTicks) {
-    return { ok: false, document: doc, error: 'Past end of loop' }
-  }
-
-  for (const n of group) {
-    const probe = { ...n, duration: newDuration }
-    for (const other of tier.notes) {
-      if (groupSet.has(noteKey(other))) continue
-      if (notesOverlap(probe, other, doc.timeSignature)) {
-        return { ok: false, document: doc, error: 'Would overlap' }
-      }
-    }
-  }
-
-  const nextNotes: Note[] = []
-  for (const n of tier.notes) {
-    if (!groupSet.has(noteKey(n))) nextNotes.push(n)
-    else nextNotes.push({ ...n, duration: newDuration })
-  }
-  return { ok: true, document: updateTier(doc, tierIndex, replaceTierNotes(tier, nextNotes)) }
+/** LemmaScript/Dafny: see `ClampMidiInRange` in `proofs/src/model/notes.dfy`. */
+export function clampMidi(midi: number): number {
+  const rounded = Math.round(midi)
+  if (rounded < 0) return 0
+  if (rounded > 127) return 127
+  return rounded
 }
 
-export function deleteNotesOnTier(doc: SongDocument, tierIndex: number, selection: Note[]): EditResult {
-  if (selection.length === 0) return { ok: false, document: doc, error: 'Nothing selected' }
-  const tier = doc.tiers[tierIndex]
-  if (!tier) return { ok: false, document: doc, error: 'Invalid tier' }
-  const remove = new Set(selection.map((n) => noteKey(n)))
-  const nextNotes = tier.notes.filter((n) => !remove.has(noteKey(n)))
-  return { ok: true, document: updateTier(doc, tierIndex, replaceTierNotes(tier, nextNotes)) }
+/** LemmaScript/Dafny: see `DurationAtLeastOneOk` in `proofs/src/model/notes.dfy`. */
+export function durationAtLeastOne(duration: number): number {
+  if (duration < 1) return 1
+  return duration
 }

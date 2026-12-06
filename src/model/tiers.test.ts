@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
-import { addInterludeAssignment } from './assignments'
+import { addInterludeAssignment } from './assignmentsEdit'
 import { removeTier } from './tiers'
 
 describe('removeTier', () => {

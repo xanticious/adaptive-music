@@ -1,7 +1,10 @@
 import type { ParsedKey } from '../audio/scales'
 import { degreeToMidi, parseKey, parsePitchToMidi } from '../audio/scales'
 import type { NoteEventJson } from '../audio/songSchema'
+import { clampMidi } from './notes'
 import type { Note } from './types'
+
+export { clampMidi }
 
 export function noteEventToMidi(raw: NoteEventJson, key: ParsedKey): number {
   if (raw.midi !== undefined) return clampMidi(raw.midi)
@@ -25,10 +28,6 @@ export function noteEventToDocumentNote(raw: NoteEventJson, key: ParsedKey): Not
     duration: Math.max(1, raw.duration),
     gain: raw.gain,
   }
-}
-
-export function clampMidi(midi: number): number {
-  return Math.max(0, Math.min(127, Math.round(midi)))
 }
 
 export function parseDocumentKey(key: string): ParsedKey {

@@ -18,6 +18,7 @@ function endingTierKey(tier: number, bar: number, beat: number): string {
   return `${tier}@${formatBarBeatKey(bar, beat)}`
 }
 
+//@ requires index.interludeSongDefault.length > 0
 export function resolveInterludeId(
   index: SongLookupIndex,
   fromTier: number,
@@ -37,6 +38,7 @@ export function resolveInterludeId(
   return index.interludeSongDefault
 }
 
+//@ requires index.endingFallback.length > 0
 export function resolveEndingId(
   index: SongLookupIndex,
   tier: number,

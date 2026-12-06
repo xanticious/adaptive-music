@@ -1,55 +1,44 @@
-import {
-  endingSlotTaken,
-  interludeSlotTaken,
-} from './assignmentsSlot'
-import { newAssignmentId } from './ids'
-import type { EditResult, InterludeAssignment, SongDocument } from './types'
-
-export {
-  endingSlotKey,
-  endingSlotTaken,
-  interludeSlotKey,
-  interludeSlotTaken,
-} from './assignmentsSlot'
-export type { EndingSlotRow, InterludeSlotRow } from './assignmentsSlot'
-
-export function addInterludeAssignment(
-  doc: SongDocument,
-  row: Omit<InterludeAssignment, 'id'>
-): EditResult {
-  if (row.fromTier === row.toTier) {
-    return { ok: false, document: doc, error: 'Origin and target must differ' }
-  }
-  if (!doc.interludes[row.interludeId]) {
-    return { ok: false, document: doc, error: 'Unknown interlude clip' }
-  }
-  if (interludeSlotTaken(doc.transitions, row)) {
-    return { ok: false, document: doc, error: 'Slot already assigned' }
-  }
-  return {
-    ok: true,
-    document: {
-      ...doc,
-      transitions: [...doc.transitions, { ...row, id: newAssignmentId() }],
-    },
-  }
+interface SlotBarBeat {
+  bar: number
+  beat: number
 }
 
-export function addEndingAssignment(
-  doc: SongDocument,
-  row: Omit<SongDocument['endingAssignments'][0], 'id'>
-): EditResult {
-  if (!doc.endings[row.endingId]) {
-    return { ok: false, document: doc, error: 'Unknown ending clip' }
+export interface InterludeSlotRow {
+  fromTier: number
+  toTier: number
+  at?: SlotBarBeat
+}
+
+export interface EndingSlotRow {
+  tier?: number
+  at: SlotBarBeat
+}
+
+export function interludeSlotKey(from: number, to: number, at?: SlotBarBeat): string {
+  if (at) return `${from}->${to}@${at.bar}.${at.beat}`
+  return `${from}->${to}`
+}
+
+export function endingSlotKey(tier: number | undefined, at: SlotBarBeat): string {
+  if (tier === undefined) return `*@${at.bar}.${at.beat}`
+  return `${tier}@${at.bar}.${at.beat}`
+}
+
+export function interludeSlotTaken(
+  rows: readonly InterludeSlotRow[],
+  candidate: InterludeSlotRow
+): boolean {
+  const slot = interludeSlotKey(candidate.fromTier, candidate.toTier, candidate.at)
+  for (const row of rows) {
+    if (interludeSlotKey(row.fromTier, row.toTier, row.at) === slot) return true
   }
-  if (endingSlotTaken(doc.endingAssignments, row)) {
-    return { ok: false, document: doc, error: 'Slot already assigned' }
+  return false
+}
+
+export function endingSlotTaken(rows: readonly EndingSlotRow[], candidate: EndingSlotRow): boolean {
+  const slot = endingSlotKey(candidate.tier, candidate.at)
+  for (const row of rows) {
+    if (endingSlotKey(row.tier, row.at) === slot) return true
   }
-  return {
-    ok: true,
-    document: {
-      ...doc,
-      endingAssignments: [...doc.endingAssignments, { ...row, id: newAssignmentId() }],
-    },
-  }
+  return false
 }
