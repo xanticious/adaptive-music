@@ -1,0 +1,16 @@
+---
+description: LemmaScript verification — TS contracts, Dafny proofs, lsc workflow
+globs: src/model/**/*.ts,proofs/**/*.dfy,LemmaScript-files.txt,lemmascript.json
+alwaysApply: false
+---
+
+# LemmaScript in this repo
+
+Read [AGENTS.md](../../AGENTS.md) before editing verified model code or Dafny proofs.
+
+- Program source: `src/model/lookup.ts`, `assignments.ts`, `metadata.ts`, `notes.ts` (listed in `LemmaScript-files.txt`). Use `//@ requires` / `//@ ensures` on those exports when adding contracts.
+- Proofs: hand-edit only `proofs/src/model/*.dfy`. Never edit `*.dfy.gen`. Diff from `.gen` must be **additions only** (lemmas, loop invariants — no `assume` to dodge obligations).
+- After TS signature changes: `npm run verify:regen` (not `rm` + gen). Then `npm run verify` (uses `scripts/with-dafny-env.mjs` + Dafny).
+- Mutation layers (`*Edit.ts`) are Vitest-only unless moved into a verified file intentionally.
+
+Do not refactor verified TS for style while proving; annotations should attach to the shipping algorithm.
