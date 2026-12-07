@@ -84,3 +84,211 @@
 .player-host .shell {
   margin: 0;
 }
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.editor-toolbar h1 {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.editor-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dirty-marker {
+  color: var(--accent);
+}
+
+.editor-section {
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-section h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.editor-section h3 {
+  margin: 1.25rem 0 0.65rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.92rem;
+}
+
+.editor-field span {
+  color: var(--muted);
+}
+
+.editor-field input,
+.editor-field textarea,
+.editor-field select {
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+}
+
+.editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.editor-row .editor-field {
+  flex: 1 1 10rem;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-text {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+}
+
+.btn-primary {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+.btn-danger {
+  border-color: #8b3a3a;
+  color: #e8a0a0;
+}
+
+.btn-text {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  padding: 0.25rem 0.35rem;
+}
+
+.btn-secondary:disabled,
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.file-input-label {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tier-picker {
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.tier-chip {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+  cursor: pointer;
+}
+
+.tier-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.editor-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
+.editor-table th,
+.editor-table td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.45rem;
+  text-align: left;
+}
+
+.editor-table input,
+.editor-table select {
+  width: 100%;
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+
+.editor-table-actions {
+  white-space: nowrap;
+}
+
+.editor-mix-row {
+  display: grid;
+  grid-template-columns: 6rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.editor-status.error {
+  color: #e8a0a0;
+  margin: 0 0 1rem;
+}
+
+.editor-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 1rem;
+}
+
+.editor-dialog {
+  max-width: 28rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.35rem;
+}
+
+.editor-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.editor-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}

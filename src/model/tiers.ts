@@ -1,5 +1,51 @@
 import type { InstrumentRole } from '../audio/patterns'
-import type { EditResult, SongDocument } from './types'
+import { DEFAULT_BY_ROLE } from '../audio/tierMix'
+import type { EditResult, MixInstrument, SongDocument, Tier } from './types'
+
+export function updateTier(
+  doc: SongDocument,
+  tierIndex: number,
+  patch: Partial<Pick<Tier, 'name' | 'description' | 'items' | 'mix'>>
+): EditResult {
+  const tier = doc.tiers[tierIndex]
+  if (!tier) return { ok: false, document: doc, error: 'Invalid tier' }
+  const tiers = [...doc.tiers]
+  tiers[tierIndex] = {
+    ...tier,
+    name: patch.name !== undefined ? patch.name : tier.name,
+    description: patch.description !== undefined ? patch.description : tier.description,
+    items: patch.items !== undefined ? [...patch.items] : tier.items,
+    mix: patch.mix !== undefined ? { ...patch.mix } : tier.mix,
+  }
+  return { ok: true, document: { ...doc, tiers } }
+}
+
+export function setTierMixValue(
+  doc: SongDocument,
+  tierIndex: number,
+  instrument: MixInstrument,
+  value: number
+): EditResult {
+  const tier = doc.tiers[tierIndex]
+  if (!tier) return { ok: false, document: doc, error: 'Invalid tier' }
+  const linear = Math.max(0, Math.min(1, value))
+  const mix = { ...tier.mix, [instrument]: linear }
+  return updateTier(doc, tierIndex, { mix })
+}
+
+export function addRoleToTier(
+  doc: SongDocument,
+  tierIndex: number,
+  role: InstrumentRole
+): EditResult {
+  const tier = doc.tiers[tierIndex]
+  if (!tier) return { ok: false, document: doc, error: 'Invalid tier' }
+  if (tier.mix[role] !== undefined || tier.notes.some((n) => n.role === role)) {
+    return { ok: true, document: doc }
+  }
+  const mix = { ...tier.mix, [role]: DEFAULT_BY_ROLE[role] ?? 0.5 }
+  return updateTier(doc, tierIndex, { mix })
+}
 
 export function addTier(doc: SongDocument): EditResult {
   const n = doc.tiers.length + 1

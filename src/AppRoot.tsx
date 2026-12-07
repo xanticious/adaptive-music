@@ -1,13 +1,19 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useSelector } from '@xstate/react'
-import { appActor } from './machines/appActor'
+import { appActor, documentActor, libraryActor, songEditorActor } from './machines/appActor'
 import type { AppMachineEvent } from './machines/appMachine'
+import { navigateTo } from './machines/appMachine'
+import { routeNeedsDirtyPrompt } from './machines/editorNavigation'
+import { partExists } from './model'
 import { Landing } from './editor/Landing'
-import { EditorPlaceholder, NotesPlaceholder } from './editor/EditorPlaceholder'
+import { NotesEditor } from './editor/NotesEditor'
+import { SongEditor } from './editor/SongEditor'
 import { PlayerHost } from './player/PlayerHost'
 import './editor/editor.css'
 
 export function AppRoot() {
+  const lastDocumentRef = useRef<unknown>(null)
+
   useEffect(() => {
     const onPopState = () => {
       appActor.send({ type: 'popstate' })
@@ -16,20 +22,67 @@ export function AppRoot() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  const route = useSelector(appActor, (s) => s.context.route)
+  useEffect(() => {
+    const sub = documentActor.subscribe((state) => {
+      const pending = state.context.pendingNavigateRoute
+      if (!pending) return
+      navigateTo(appActor.send.bind(appActor), pending)
+      documentActor.send({ type: 'navigate.acked' })
+    })
+    return () => sub.unsubscribe()
+  }, [])
 
-  const send = (event: AppMachineEvent) => {
+  const route = useSelector(appActor, (s) => s.context.route)
+  const documentContext = useSelector(documentActor, (s) => s.context)
+  const libraryEntries = useSelector(libraryActor, (s) => s.context.entries)
+  const songEditorContext = useSelector(songEditorActor, (s) => s.context)
+  const document = documentContext.document
+
+  useEffect(() => {
+    if (lastDocumentRef.current !== document) {
+      lastDocumentRef.current = document
+      if (document) {
+        songEditorActor.send({ type: 'document.replaced' })
+      }
+    }
+  }, [document])
+
+  useEffect(() => {
+    if (route.page === 'notes' && document && !partExists(document, route.partId)) {
+      navigateTo(appActor.send.bind(appActor), { page: 'editor' })
+    }
+  }, [route, document])
+
+  const appSend = (event: AppMachineEvent) => {
+    if (event.type === 'navigate') {
+      const from = appActor.getSnapshot().context.route
+      if (routeNeedsDirtyPrompt(from, event.route)) {
+        documentActor.send({ type: 'request.navigate', route: event.route })
+        const snap = documentActor.getSnapshot().context
+        if (snap.pendingConfirm || snap.pendingNavigateRoute) return
+      }
+    }
     appActor.send(event)
   }
 
   switch (route.page) {
     case 'landing':
-      return <Landing send={send} />
+      return <Landing send={appSend} />
     case 'player':
-      return <PlayerHost send={send} />
+      return <PlayerHost send={appSend} />
     case 'editor':
-      return <EditorPlaceholder send={send} />
+      return (
+        <SongEditor
+          documentContext={documentContext}
+          songEditorContext={songEditorContext}
+          libraryEntries={libraryEntries}
+          appSend={appSend}
+          documentSend={documentActor.send.bind(documentActor)}
+          songEditorSend={songEditorActor.send.bind(songEditorActor)}
+          librarySend={libraryActor.send.bind(libraryActor)}
+        />
+      )
     case 'notes':
-      return <NotesPlaceholder send={send} partId={route.partId} />
+      return <NotesEditor document={document} partId={route.partId} appSend={appSend} />
   }
 }

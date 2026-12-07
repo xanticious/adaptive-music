@@ -6,7 +6,7 @@ export type MixInstrument = InstrumentRole | 'pad' | 'heartbeat'
 export const DEFAULT_MASTER_VOLUME = 0.85
 export const DEFAULT_SFX_VOLUME = 0.33
 
-const DEFAULT_BY_ROLE: Partial<Record<MixInstrument, number>> = {
+export const DEFAULT_BY_ROLE: Partial<Record<MixInstrument, number>> = {
   melody: 0.55,
   kick: 0.75,
   hat: 0.35,

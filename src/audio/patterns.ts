@@ -14,6 +14,23 @@ export type InstrumentRole =
   | 'woodwinds'
   | 'sax'
 
+export const INSTRUMENT_ROLES: InstrumentRole[] = [
+  'melody',
+  'kick',
+  'hat',
+  'snare',
+  'harmony',
+  'bass',
+  'tutti',
+  'strings_pad',
+  'cello',
+  'horns',
+  'organ',
+  'synth_lead',
+  'woodwinds',
+  'sax',
+]
+
 export interface ScheduledNote {
   tick: number
   role: InstrumentRole

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
-import { addInterludeClip, duplicateInterludeClip, renameClip, setClipLength } from './clips'
+import {
+  addEndingClip,
+  addInterludeClip,
+  duplicateEndingClip,
+  duplicateInterludeClip,
+  removeEndingClip,
+  removeInterludeClip,
+  renameClip,
+  setClipLength,
+  setInterludeDefaults,
+} from './clips'
 
 function docWithClips() {
   return importSong({
@@ -55,6 +65,70 @@ describe('clips', () => {
     const ending = setClipLength(doc, 'endings', 'fin', 1)
     expect(ending.ok).toBe(true)
     expect(setClipLength(doc, 'interludes', 'nope', 1).ok).toBe(false)
+  })
+
+  it('manages ending clips and interlude defaults', () => {
+    const doc = docWithClips()
+    const ending = addEndingClip(doc, 'Tail', 2)
+    expect(ending.ok).toBe(true)
+    if (!ending.ok) return
+    const endingId = Object.entries(ending.document.endings).find(
+      ([, clip]) => clip.name === 'Tail'
+    )![0]
+    const dup = duplicateEndingClip(ending.document, endingId)
+    expect(dup.ok).toBe(true)
+    const defaults = setInterludeDefaults(doc, { song: 'stride' })
+    expect(defaults.ok).toBe(true)
+    if (defaults.ok) {
+      expect(defaults.document.interludeDefaults.song).toBe('stride')
+    }
+    const cleared = setInterludeDefaults(doc, { fromTier: { tier: 1, clipId: null } })
+    expect(cleared.ok).toBe(true)
+    const removed = removeEndingClip(ending.document, endingId, false)
+    expect(removed.ok).toBe(true)
+    const added = addInterludeClip(doc, 'Disposable', 1)
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    const disposableId = Object.entries(added.document.interludes).find(
+      ([, clip]) => clip.name === 'Disposable'
+    )![0]
+    const removedInterlude = removeInterludeClip(added.document, disposableId, false)
+    expect(removedInterlude.ok).toBe(true)
+  })
+
+  it('refuses protected or unknown clip operations', () => {
+    const doc = docWithClips()
+    expect(removeInterludeClip(doc, 'missing', false).ok).toBe(false)
+    expect(removeEndingClip(doc, 'missing', false).ok).toBe(false)
+    expect(removeInterludeClip(doc, 'default', false).ok).toBe(false)
+    expect(setInterludeDefaults(doc, { song: 'missing' }).ok).toBe(false)
+    expect(setInterludeDefaults(doc, { fromTier: { tier: 9, clipId: 'stride' } }).ok).toBe(false)
+    expect(setInterludeDefaults(doc, { fromTier: { tier: 1, clipId: 'stride' } }).ok).toBe(true)
+    expect(setInterludeDefaults(doc, { fromTier: { tier: 1, clipId: 'missing' } }).ok).toBe(false)
+    expect(duplicateEndingClip(doc, 'missing').ok).toBe(false)
+    const withAssignment = importSong({
+      name: 'C',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }, { notes: [] }],
+      interludes: { a: { lengthBeats: 1, notes: [] } },
+      transitions: [{ from: 1, to: 2, interlude: 'a' }],
+    })
+    expect(removeInterludeClip(withAssignment, 'a', false).ok).toBe(false)
+    expect(removeInterludeClip(withAssignment, 'a', true).ok).toBe(true)
+    const withEnding = importSong({
+      name: 'C',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }],
+      endings: { e: { lengthBeats: 2, notes: [] } },
+      endingAssignments: [{ at: '1.1', ending: 'e' }],
+      endingFallback: 'default-ending',
+    })
+    expect(removeEndingClip(withEnding, 'e', false).ok).toBe(false)
+    expect(removeEndingClip(withEnding, 'e', true).ok).toBe(true)
   })
 
   it('duplicateInterludeClip copies notes into a new library entry', () => {

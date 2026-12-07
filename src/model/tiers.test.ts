@@ -1,6 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
-import { addTier, removeRoleFromTier, removeTier } from './tiers'
+import {
+  addRoleToTier,
+  addTier,
+  removeRoleFromTier,
+  removeTier,
+  setTierMixValue,
+  updateTier,
+} from './tiers'
+
+describe('updateTier', () => {
+  it('updates tier fields and mix values', () => {
+    const doc = importSong({
+      name: 'T',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }],
+    })
+    const updated = updateTier(doc, 0, { name: 'Main', items: ['Piano'] })
+    expect(updated.ok).toBe(true)
+    const withRole = addRoleToTier(doc, 0, 'melody')
+    expect(withRole.ok).toBe(true)
+    if (withRole.ok) {
+      expect(withRole.document.tiers[0]!.mix.melody).toBeDefined()
+    }
+    const mix = setTierMixValue(doc, 0, 'melody', 0.25)
+    expect(mix.ok).toBe(true)
+    expect(updateTier(doc, 9, { name: 'X' }).ok).toBe(false)
+    expect(addRoleToTier(doc, 9, 'melody').ok).toBe(false)
+  })
+})
 
 describe('addTier', () => {
   it('appends an empty tier with the next label', () => {
