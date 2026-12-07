@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DRAFT_SONG_ENTRY_ID,
   isValidPartId,
   normalizeAppPath,
   pathnameToRoute,
   routeEquals,
   routeToPathname,
+  songEntryIdForRoute,
 } from './routes'
 
 describe('app routes', () => {
@@ -14,12 +16,21 @@ describe('app routes', () => {
     expect(pathnameToRoute('/editor')).toEqual({ page: 'editor' })
   })
 
-  it('maps notes paths and rejects unknown part ids', () => {
-    expect(pathnameToRoute('/editor/notes/tier:1')).toEqual({
+  it('maps notes paths with song entry id', () => {
+    expect(pathnameToRoute('/editor/notes/builtin:ragtime/tier:1')).toEqual({
       page: 'notes',
+      songEntryId: 'builtin:ragtime',
       partId: 'tier:1',
     })
-    expect(pathnameToRoute('/editor/notes/not-a-part')).toEqual({ page: 'editor' })
+    expect(pathnameToRoute('/editor/notes/not-a-part')).toEqual({ page: 'landing' })
+  })
+
+  it('maps legacy single-segment notes paths to draft song id', () => {
+    expect(pathnameToRoute('/editor/notes/tier:1')).toEqual({
+      page: 'notes',
+      songEntryId: DRAFT_SONG_ENTRY_ID,
+      partId: 'tier:1',
+    })
   })
 
   it('round-trips pathnames', () => {
@@ -27,7 +38,7 @@ describe('app routes', () => {
       { page: 'landing' as const },
       { page: 'player' as const },
       { page: 'editor' as const },
-      { page: 'notes' as const, partId: 'interlude:stride' },
+      { page: 'notes' as const, songEntryId: 'builtin:ragtime', partId: 'interlude:stride' },
     ]
     for (const route of routes) {
       expect(pathnameToRoute(routeToPathname(route))).toEqual(route)
@@ -43,6 +54,11 @@ describe('app routes', () => {
     expect(isValidPartId('foo')).toBe(false)
   })
 
+  it('songEntryIdForRoute uses draft when unset', () => {
+    expect(songEntryIdForRoute(null)).toBe(DRAFT_SONG_ENTRY_ID)
+    expect(songEntryIdForRoute('builtin:ragtime')).toBe('builtin:ragtime')
+  })
+
   it('strips trailing slashes', () => {
     expect(normalizeAppPath('/player/')).toBe('/player')
   })
@@ -52,12 +68,24 @@ describe('app routes', () => {
     expect(normalizeAppPath('/adaptive-music/', '/adaptive-music')).toBe('/')
   })
 
-  it('routeEquals distinguishes notes parts', () => {
+  it('routeEquals distinguishes notes parts and songs', () => {
     expect(
-      routeEquals({ page: 'notes', partId: 'tier:1' }, { page: 'notes', partId: 'tier:2' })
+      routeEquals(
+        { page: 'notes', songEntryId: 'builtin:a', partId: 'tier:1' },
+        { page: 'notes', songEntryId: 'builtin:b', partId: 'tier:1' }
+      )
     ).toBe(false)
     expect(
-      routeEquals({ page: 'notes', partId: 'tier:1' }, { page: 'notes', partId: 'tier:1' })
+      routeEquals(
+        { page: 'notes', songEntryId: 'builtin:a', partId: 'tier:1' },
+        { page: 'notes', songEntryId: 'builtin:a', partId: 'tier:2' }
+      )
+    ).toBe(false)
+    expect(
+      routeEquals(
+        { page: 'notes', songEntryId: 'builtin:a', partId: 'tier:1' },
+        { page: 'notes', songEntryId: 'builtin:a', partId: 'tier:1' }
+      )
     ).toBe(true)
   })
 

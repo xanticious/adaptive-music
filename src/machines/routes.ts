@@ -1,5 +1,10 @@
+export const DRAFT_SONG_ENTRY_ID = 'session:draft'
+
 export type AppRoute =
-  { page: 'landing' } | { page: 'player' } | { page: 'editor' } | { page: 'notes'; partId: string }
+  | { page: 'landing' }
+  | { page: 'player' }
+  | { page: 'editor' }
+  | { page: 'notes'; songEntryId: string; partId: string }
 
 export function viteBasePath(): string {
   return import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -19,6 +24,17 @@ export function isValidPartId(partId: string): boolean {
     return partId.length > 'ending:'.length
   }
   return false
+}
+
+export function songEntryIdForRoute(sourceEntryId: string | null): string {
+  return sourceEntryId ?? DRAFT_SONG_ENTRY_ID
+}
+
+export function notesRoute(
+  songEntryId: string,
+  partId: string
+): Extract<AppRoute, { page: 'notes' }> {
+  return { page: 'notes', songEntryId, partId }
 }
 
 export function normalizeAppPath(pathname: string, basePrefix: string = BASE): string {
@@ -48,13 +64,21 @@ export function pathnameToRoute(pathname: string): AppRoute {
     return { page: 'editor' }
   }
 
-  const notesMatch = /^\/editor\/notes\/([^/]+)$/.exec(path)
-  if (notesMatch) {
-    const partId = decodeURIComponent(notesMatch[1]!)
-    if (!isValidPartId(partId)) {
-      return { page: 'editor' }
+  const notesTwo = /^\/editor\/notes\/([^/]+)\/([^/]+)$/.exec(path)
+  if (notesTwo) {
+    const songEntryId = decodeURIComponent(notesTwo[1]!)
+    const partId = decodeURIComponent(notesTwo[2]!)
+    if (isValidPartId(partId)) {
+      return { page: 'notes', songEntryId, partId }
     }
-    return { page: 'notes', partId }
+  }
+
+  const notesOne = /^\/editor\/notes\/([^/]+)$/.exec(path)
+  if (notesOne) {
+    const segment = decodeURIComponent(notesOne[1]!)
+    if (isValidPartId(segment)) {
+      return { page: 'notes', songEntryId: DRAFT_SONG_ENTRY_ID, partId: segment }
+    }
   }
 
   return { page: 'landing' }
@@ -70,14 +94,14 @@ export function routeToPathname(route: AppRoute): string {
     case 'editor':
       return `${prefix}/editor`
     case 'notes':
-      return `${prefix}/editor/notes/${encodeURIComponent(route.partId)}`
+      return `${prefix}/editor/notes/${encodeURIComponent(route.songEntryId)}/${encodeURIComponent(route.partId)}`
   }
 }
 
 export function routeEquals(a: AppRoute, b: AppRoute): boolean {
   if (a.page !== b.page) return false
   if (a.page === 'notes' && b.page === 'notes') {
-    return a.partId === b.partId
+    return a.songEntryId === b.songEntryId && a.partId === b.partId
   }
   return true
 }

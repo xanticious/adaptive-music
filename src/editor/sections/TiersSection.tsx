@@ -2,6 +2,7 @@ import { INSTRUMENT_ROLES, type InstrumentRole } from '../../audio/patterns'
 import type { MixInstrument } from '../../model/types'
 import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
+import { notesRoute } from '../../machines/routes'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
 import type { SongEditorMachineEvent } from '../../machines/songEditorMachine'
 import type { EngineState } from '../../audio/AdaptiveEngine'
@@ -17,6 +18,7 @@ type TiersSectionProps = {
   songEditorSend: (event: SongEditorMachineEvent) => void
   appSend: (event: AppMachineEvent) => void
   transportSend: (event: TransportMachineEvent) => void
+  songEntryId: string
 }
 
 function rolesOnTier(document: SongDocument, tierIndex: number): InstrumentRole[] {
@@ -39,6 +41,7 @@ export function TiersSection({
   songEditorSend,
   appSend,
   transportSend,
+  songEntryId,
 }: TiersSectionProps) {
   const tierIndex = Math.min(selectedTierIndex, document.tiers.length - 1)
   const tier = document.tiers[tierIndex]!
@@ -214,7 +217,7 @@ export function TiersSection({
       <button
         type="button"
         className="btn-primary"
-        onClick={() => navigateTo(appSend, { page: 'notes', partId: `tier:${tierNumber}` })}
+        onClick={() => navigateTo(appSend, notesRoute(songEntryId, `tier:${tierNumber}`))}
       >
         Edit notes
       </button>

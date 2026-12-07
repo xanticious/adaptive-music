@@ -1,5 +1,6 @@
 import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
+import { notesRoute } from '../../machines/routes'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
 import type { EngineState } from '../../audio/AdaptiveEngine'
 import type { TransportMachineEvent } from '../../machines/transportActor'
@@ -15,6 +16,7 @@ type EndingsSectionProps = {
   songEditorSend: (event: SongEditorMachineEvent) => void
   appSend: (event: AppMachineEvent) => void
   transportSend: (event: TransportMachineEvent) => void
+  songEntryId: string
 }
 
 export function EndingsSection({
@@ -25,6 +27,7 @@ export function EndingsSection({
   songEditorSend,
   appSend,
   transportSend,
+  songEntryId,
 }: EndingsSectionProps) {
   const clips = Object.values(document.endings)
 
@@ -118,9 +121,7 @@ export function EndingsSection({
                 <button
                   type="button"
                   className="btn-text"
-                  onClick={() =>
-                    navigateTo(appSend, { page: 'notes', partId: `ending:${clip.id}` })
-                  }
+                  onClick={() => navigateTo(appSend, notesRoute(songEntryId, `ending:${clip.id}`))}
                 >
                   Edit notes
                 </button>

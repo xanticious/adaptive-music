@@ -8,7 +8,7 @@ import { exportSong } from '../model'
 import { triggerJsonDownload } from '../machines/downloadSong'
 import type { LibraryEntry } from '../machines/libraryCatalog'
 import type { LibraryMachineEvent } from '../machines/libraryMachine'
-import { routeToPathname } from '../machines/routes'
+import { routeToPathname, songEntryIdForRoute } from '../machines/routes'
 import type { SongEditorMachineContext } from '../machines/songEditorMachine'
 import type { SongEditorMachineEvent } from '../machines/songEditorMachine'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -45,6 +45,7 @@ export function SongEditor({
   transportSend,
 }: SongEditorProps) {
   const { document, dirty, statusError, pendingConfirm, undoStack, redoStack } = documentContext
+  const songEntryId = songEntryIdForRoute(documentContext.sourceEntryId)
   const dialog = confirmDialogCopy(pendingConfirm)
   const homeHref = routeToPathname({ page: 'landing' })
   const compiled = useMemo(() => (document ? compileSong(exportSong(document)) : null), [document])
@@ -146,6 +147,7 @@ export function SongEditor({
             songEditorSend={songEditorSend}
             appSend={appSend}
             transportSend={transportSend}
+            songEntryId={songEntryId}
           />
           <EndingsSection
             document={document}
@@ -155,8 +157,14 @@ export function SongEditor({
             songEditorSend={songEditorSend}
             appSend={appSend}
             transportSend={transportSend}
+            songEntryId={songEntryId}
           />
-          <InterludesSection document={document} documentSend={documentSend} appSend={appSend} />
+          <InterludesSection
+            document={document}
+            documentSend={documentSend}
+            appSend={appSend}
+            songEntryId={songEntryId}
+          />
         </>
       ) : (
         <p className="lede">Choose a bundled song, import JSON, or create a new song.</p>

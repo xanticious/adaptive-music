@@ -5,6 +5,7 @@ import type { AppMachineEvent } from '../machines/appMachine'
 import { navigateTo } from '../machines/appMachine'
 import type { DocumentMachineEvent } from '../machines/documentMachine'
 import type { DocumentMachineContext } from '../machines/documentMachine'
+import { sendNotesEditor } from '../machines/appActor'
 import type {
   NotesEditorMachineContext,
   NotesEditorMachineEvent,
@@ -63,24 +64,23 @@ export function NotesEditor({
   }, [document, partId, role, notesContext.selectedKeys])
 
   useEffect(() => {
-    notesSend({ type: 'openPart', partId })
-  }, [partId, notesSend])
+    sendNotesEditor({ type: 'openPart', partId })
+  }, [partId])
 
   useEffect(() => {
     if (!document) return
     const notes = partNotesForRole(document, partId, role)
     const valid = notesContext.selectedKeys.filter((k) => notes.some((n) => noteKey(n) === k))
     if (valid.length !== notesContext.selectedKeys.length) {
-      notesSend({ type: 'syncSelectionKeys', keys: valid })
+      sendNotesEditor({ type: 'syncSelectionKeys', keys: valid })
     }
-  }, [document, partId, role, notesContext.selectedKeys, notesSend])
+  }, [document, partId, role, notesContext.selectedKeys])
 
   useEffect(() => {
-    notesSend({
-      type: 'setStatus',
-      message: documentContext.statusError ?? null,
-    })
-  }, [documentContext.statusError, notesSend])
+    const message = documentContext.statusError ?? null
+    if (notesContext.statusMessage === message) return
+    sendNotesEditor({ type: 'setStatus', message })
+  }, [documentContext.statusError, notesContext.statusMessage])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -252,7 +252,7 @@ export function NotesEditor({
 
           <section className="editor-section">
             <h2>View</h2>
-            <div className="editor-row">
+            <div className="editor-row notes-view-row">
               {views.map((v) => (
                 <button
                   key={v.id}

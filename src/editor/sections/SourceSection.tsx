@@ -1,4 +1,4 @@
-import type { LibraryEntry } from '../../machines/libraryCatalog'
+import { addFileLibraryEntry, type LibraryEntry } from '../../machines/libraryCatalog'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
 import type { LibraryMachineEvent } from '../../machines/libraryMachine'
 import type { SongFileJson } from '../../audio/songSchema'
@@ -60,8 +60,13 @@ export function SourceSection({
               try {
                 const text = await file.text()
                 const raw = JSON.parse(text) as SongFileJson
-                librarySend({ type: 'file.imported', raw, fileName: file.name })
-                documentSend({ type: 'request.open.import', raw })
+                const entry = addFileLibraryEntry(raw, file.name)
+                librarySend({ type: 'file.imported', entry })
+                documentSend({
+                  type: 'request.open.library',
+                  entryId: entry.id,
+                  raw: entry.raw,
+                })
               } catch {
                 documentSend({
                   type: 'import.parseError',

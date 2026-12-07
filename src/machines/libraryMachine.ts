@@ -1,14 +1,8 @@
 import { assign, setup } from 'xstate'
-import type { SongFileJson } from '../audio/songSchema'
-import {
-  addFileLibraryEntry,
-  dataFolderEntries,
-  initialLibraryEntries,
-  type LibraryEntry,
-} from './libraryCatalog'
+import { dataFolderEntries, initialLibraryEntries, type LibraryEntry } from './libraryCatalog'
 
 export type LibraryMachineEvent =
-  { type: 'file.imported'; raw: SongFileJson; fileName?: string } | { type: 'reload' }
+  { type: 'file.imported'; entry: LibraryEntry } | { type: 'reload' }
 
 export type LibraryMachineContext = {
   entries: LibraryEntry[]
@@ -25,8 +19,7 @@ export const libraryMachine = setup({
     })),
     appendImportedFile: assign(({ context, event }) => {
       if (event.type !== 'file.imported') return {}
-      const entry = addFileLibraryEntry(event.raw, event.fileName)
-      return { entries: [...context.entries, entry] }
+      return { entries: [...context.entries, event.entry] }
     }),
   },
 }).createMachine({

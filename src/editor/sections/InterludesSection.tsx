@@ -1,5 +1,6 @@
 import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
+import { notesRoute } from '../../machines/routes'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
 import { interludeClipUsageCount } from '../../model'
 import type { SongDocument } from '../../model/types'
@@ -8,9 +9,15 @@ type InterludesSectionProps = {
   document: SongDocument
   documentSend: (event: DocumentMachineEvent) => void
   appSend: (event: AppMachineEvent) => void
+  songEntryId: string
 }
 
-export function InterludesSection({ document, documentSend, appSend }: InterludesSectionProps) {
+export function InterludesSection({
+  document,
+  documentSend,
+  appSend,
+  songEntryId,
+}: InterludesSectionProps) {
   const clips = Object.values(document.interludes)
 
   const addRow = () => {
@@ -132,7 +139,7 @@ export function InterludesSection({ document, documentSend, appSend }: Interlude
                   type="button"
                   className="btn-text"
                   onClick={() =>
-                    navigateTo(appSend, { page: 'notes', partId: `interlude:${clip.id}` })
+                    navigateTo(appSend, notesRoute(songEntryId, `interlude:${clip.id}`))
                   }
                 >
                   Edit notes

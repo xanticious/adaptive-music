@@ -5,6 +5,7 @@ import {
   documentActor,
   libraryActor,
   notesEditorActor,
+  sendNotesEditor,
   songEditorActor,
   transportActor,
 } from './machines/appActor'
@@ -12,7 +13,9 @@ import { exportSong } from './model'
 import { sendTransport } from './machines/transportActor'
 import type { AppMachineEvent } from './machines/appMachine'
 import { navigateTo } from './machines/appMachine'
+import { findLibraryEntry } from './machines/libraryMachine'
 import { routeNeedsDirtyPrompt } from './machines/editorNavigation'
+import { DRAFT_SONG_ENTRY_ID } from './machines/routes'
 import { partExists } from './model'
 import { Landing } from './editor/Landing'
 import { NotesEditor } from './editor/NotesEditor'
@@ -58,6 +61,24 @@ export function AppRoot() {
       }
     }
   }, [document])
+
+  useEffect(() => {
+    if (route.page !== 'notes') return
+    const targetId = route.songEntryId
+    if (targetId === DRAFT_SONG_ENTRY_ID) {
+      if (!document) documentActor.send({ type: 'open.new' })
+      return
+    }
+    if (document && documentContext.sourceEntryId === targetId) return
+    const entry = findLibraryEntry(libraryEntries, targetId)
+    if (!entry) {
+      navigateTo(appActor.send.bind(appActor), { page: 'editor' })
+      return
+    }
+    if (documentContext.sourceEntryId !== targetId) {
+      documentActor.send({ type: 'open.library', entryId: entry.id, raw: entry.raw })
+    }
+  }, [route, document, documentContext.sourceEntryId, libraryEntries])
 
   useEffect(() => {
     if (route.page === 'notes' && document && !partExists(document, route.partId)) {
@@ -116,7 +137,7 @@ export function AppRoot() {
           notesContext={notesEditorContext}
           appSend={appSend}
           documentSend={documentActor.send.bind(documentActor)}
-          notesSend={notesEditorActor.send.bind(notesEditorActor)}
+          notesSend={sendNotesEditor}
           transportSnapshot={transportSnapshot}
           transportSend={sendTransport}
         />
