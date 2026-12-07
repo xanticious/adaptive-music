@@ -33,7 +33,7 @@ npm run dev
 npm run validate
 ```
 
-`npm run validate` runs Prettier check, ESLint, Vitest with **90%** coverage thresholds (statements, branches, functions, lines on required `src/model` and `src/machines` files), colocated test filecheck, and LemmaScript/Dafny verification. Run it after each editor phase before merging.
+`npm run validate` runs Prettier check, ESLint, Vitest with **90%** coverage thresholds (statements, branches, functions, lines on required `src/model` and `src/machines` files), colocated test filecheck, LemmaScript/Dafny verification, and `tsc` plus a production Vite build. Run it after each editor phase before merging.
 
 The app boots through React (`src/main.tsx` → `AppRoot`) with XState routing; the player UI is unchanged at `/player`.
 

@@ -11,6 +11,8 @@
   "src/editor/sections/TiersSection.tsx",
   "src/editor/sections/EndingsSection.tsx",
   "src/editor/sections/InterludesSection.tsx",
+  "src/editor/sections/SongPlaybackSection.tsx",
+  "src/ui/editorPlayheadStatus.ts",
   "src/machines/downloadSong.ts",
   "src/machines/appActor.ts",
   "src/audio/AdaptiveEngine.ts",

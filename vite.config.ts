@@ -24,6 +24,9 @@ function isSpaDocumentRequest(urlPath: string, method: string | undefined): bool
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/adaptive-music/' : '/',
+  build: {
+    chunkSizeWarningLimit: 1600,
+  },
   server: {
     fs: { allow: [dataDir] },
   },

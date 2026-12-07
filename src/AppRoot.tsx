@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { useSelector } from '@xstate/react'
-import { appActor, documentActor, libraryActor, songEditorActor } from './machines/appActor'
+import {
+  appActor,
+  documentActor,
+  libraryActor,
+  songEditorActor,
+  transportActor,
+} from './machines/appActor'
+import { exportSong } from './model'
+import { sendTransport } from './machines/transportActor'
 import type { AppMachineEvent } from './machines/appMachine'
 import { navigateTo } from './machines/appMachine'
 import { routeNeedsDirtyPrompt } from './machines/editorNavigation'
@@ -36,6 +44,7 @@ export function AppRoot() {
   const documentContext = useSelector(documentActor, (s) => s.context)
   const libraryEntries = useSelector(libraryActor, (s) => s.context.entries)
   const songEditorContext = useSelector(songEditorActor, (s) => s.context)
+  const transportSnapshot = useSelector(transportActor, (s) => s.context.snapshot)
   const document = documentContext.document
 
   useEffect(() => {
@@ -52,6 +61,17 @@ export function AppRoot() {
       navigateTo(appActor.send.bind(appActor), { page: 'editor' })
     }
   }, [route, document])
+
+  useEffect(() => {
+    if (!document) return
+    sendTransport({ type: 'document.load', raw: exportSong(document) })
+  }, [document])
+
+  useEffect(() => {
+    if (route.page === 'notes') {
+      sendTransport({ type: 'song.stop' })
+    }
+  }, [route.page])
 
   const appSend = (event: AppMachineEvent) => {
     if (event.type === 'navigate') {
@@ -80,6 +100,8 @@ export function AppRoot() {
           documentSend={documentActor.send.bind(documentActor)}
           songEditorSend={songEditorActor.send.bind(songEditorActor)}
           librarySend={libraryActor.send.bind(libraryActor)}
+          transportSnapshot={transportSnapshot}
+          transportSend={sendTransport}
         />
       )
     case 'notes':

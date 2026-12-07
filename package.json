@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "verify": "node scripts/with-dafny-env.mjs npx lsc check --backend=dafny",
     "verify:regen": "node scripts/with-dafny-env.mjs npx lsc regen --backend=dafny",
-    "validate": "npm run format:check && npm run lint && npm test && npm run verify"
+    "validate": "npm run format:check && npm run lint && npm test && npm run verify && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

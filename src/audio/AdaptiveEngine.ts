@@ -1,6 +1,8 @@
 import * as Tone from 'tone'
 import type { SfxId, SongId } from './types'
-import { DEFAULT_TEMPO, MIN_TIER } from './types'
+import { DEFAULT_TEMPO, MAX_TEMPO, MIN_TIER, MIN_TEMPO } from './types'
+import type { SongFileJson } from './songSchema'
+import { endingAuditionSeekAt, type EndingAuditionSeek } from '../model/endingAudition'
 import type { InstrumentRole, ScheduledNote } from './patterns'
 import { TICKS_PER_BEAT } from './songTiming'
 import { resolveEnding, resolveNoteMidi, resolveTransitionInterlude } from './songCompile'
@@ -16,16 +18,28 @@ import {
   type MixInstrument,
   type TierVolumeMap,
 } from './tierMix'
-import { getSongById, listSongs, type SongEntry } from './songs'
+import { getSongById, listSongs, songFromJson, type SongEntry } from './songs'
 import { SoundfontEngine } from './soundfontEngine'
 import { parseScenario, stepHasTiming, stepToTick } from './scenario'
 import { barBeatToTick, tickToBarBeat } from './songTiming'
+
+export type PlaybackMode = 'idle' | 'song' | 'tierAudition' | 'endingAudition'
+
+export type EndingAuditionStatus = {
+  tier: number
+  fromBar: number
+  at: { bar: number; beat: number }
+  clipName: string
+}
 
 export type EngineState = {
   playing: boolean
   ready: boolean
   sessionActive: boolean
+  playbackMode: PlaybackMode
   tempo: number
+  songTempo: number
+  auditionTempo: number
   tier: number
   maxTier: number
   songId: SongId
@@ -33,13 +47,17 @@ export type EngineState = {
   songDescription: string
   interlude: boolean
   interludeTargetTier: number | null
+  interludeClipName: string | null
   ending: boolean
+  endingAudition: EndingAuditionStatus | null
   bar: number
   beat: number
   tierVolumes: TierVolumeMap
   masterVolume: number
   soundfontStatus: string
 }
+
+const EDITOR_SONG_ID = 'editor:live'
 
 type FallbackSynthKit = {
   masterGain: Tone.Gain
@@ -91,18 +109,32 @@ export class AdaptiveEngine {
   private interludeToTier = 1
   private interludeEndTick = 0
   private tierBeforeInterlude = 1
+  private interludeClipName: string | null = null
 
   private endPhase: 'none' | 'playing' = 'none'
   private endPattern: ScheduledNote[] = []
   private endFinishTick = 0
 
   private sessionActive = false
+  private songTempo = DEFAULT_TEMPO
+  private auditionTempo = DEFAULT_TEMPO
+
+  private playbackMode: PlaybackMode = 'idle'
+  private auditionTier = 1
+  private endingAuditionSeek: EndingAuditionSeek | null = null
+  private endingAuditionAt = { bar: 1, beat: 1 }
+  private endingAuditionClipName = ''
+  private endingAuditionSwitchTick = 0
+  private endingAuditionFinishTick = 0
 
   state: EngineState = {
     playing: false,
     ready: false,
     sessionActive: false,
+    playbackMode: 'idle',
     tempo: DEFAULT_TEMPO,
+    songTempo: DEFAULT_TEMPO,
+    auditionTempo: DEFAULT_TEMPO,
     tier: 1,
     maxTier: firstSong().compiled.maxTier,
     songId: firstSong().id,
@@ -110,7 +142,9 @@ export class AdaptiveEngine {
     songDescription: firstSong().description,
     interlude: false,
     interludeTargetTier: null,
+    interludeClipName: null,
     ending: false,
+    endingAudition: null,
     bar: 0,
     beat: 1,
     tierVolumes: defaultTierVolumesForSong(firstSong().compiled),
@@ -138,10 +172,24 @@ export class AdaptiveEngine {
 
   private notify() {
     this.state.sessionActive = this.sessionActive
+    this.state.playbackMode = this.playbackMode
+    this.state.songTempo = this.songTempo
+    this.state.auditionTempo = this.auditionTempo
     this.state.maxTier = this.activeSong.compiled.maxTier
     this.state.interlude = this.interludePhase === 'playing'
     this.state.interludeTargetTier = this.interludePhase === 'playing' ? this.interludeToTier : null
+    this.state.interludeClipName =
+      this.interludePhase === 'playing' ? (this.interludeClipName ?? null) : null
     this.state.ending = this.endPhase === 'playing'
+    this.state.endingAudition =
+      this.playbackMode === 'endingAudition' && this.endingAuditionSeek
+        ? {
+            tier: this.endingAuditionSeek.tier,
+            fromBar: this.endingAuditionSeek.bar,
+            at: this.endingAuditionAt,
+            clipName: this.endingAuditionClipName,
+          }
+        : null
     this.state.soundfontStatus = this.soundfont.statusMessage
     this.onStateChange?.({
       ...this.state,
@@ -203,12 +251,78 @@ export class AdaptiveEngine {
   }
 
   async start(): Promise<void> {
+    if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
+      this.haltTransport()
+    }
+    if (this.playbackMode === 'idle') {
+      this.playbackMode = 'song'
+    }
+    if (this.playbackMode === 'song') {
+      this.sessionActive = true
+      this.applyTransportTempo(this.songTempo)
+    }
+    await this.startTransport()
+  }
+
+  async startTierAudition(tier: number): Promise<void> {
+    this.haltTransport()
+    const maxTier = this.activeSong.compiled.maxTier
+    const clamped = Math.max(MIN_TIER, Math.min(maxTier, Math.round(tier)))
+    this.playbackMode = 'tierAudition'
+    this.sessionActive = false
+    this.auditionTier = clamped
+    this.state.tier = clamped
+    this.loopPosition = 0
+    this.applyTransportTempo(this.auditionTempo)
+    await this.startTransport()
+  }
+
+  async startEndingAudition(
+    tier: number,
+    atBar: number,
+    atBeat: number,
+    endingKey: string,
+    clipName: string
+  ): Promise<void> {
+    this.haltTransport()
+    const maxTier = this.activeSong.compiled.maxTier
+    const tierClamped = Math.max(MIN_TIER, Math.min(maxTier, Math.round(tier)))
+    const ending = this.activeSong.compiled.endings.get(endingKey)
+    if (!ending) return
+
+    const barTicks = this.barTicks()
+    const seek = endingAuditionSeekAt({ bar: atBar, beat: atBeat }, tierClamped)
+    const switchTick = barBeatToTick(atBar, atBeat, 0, barTicks)
+    const finishTick = switchTick + ending.lengthTicks
+
+    this.playbackMode = 'endingAudition'
+    this.sessionActive = false
+    this.auditionTier = tierClamped
+    this.state.tier = tierClamped
+    this.endingAuditionSeek = seek
+    this.endingAuditionAt = { bar: atBar, beat: atBeat }
+    this.endingAuditionClipName = clipName
+    this.endingAuditionSwitchTick = switchTick
+    this.endingAuditionFinishTick = finishTick
+    this.endPhase = 'none'
+    this.endPattern = ending.notes.map((n) => ({ ...n, tick: switchTick + n.tick }))
+
+    this.applyTransportTempo(this.auditionTempo)
+    this.seekToBarBeat(seek.bar, seek.beat, 0)
+    await this.startTransport()
+  }
+
+  private async startTransport(): Promise<void> {
     if (!this.audioInitialized) {
       await this.init()
     }
     this.state.ready = true
     this.clearSchedule()
-    this.loopPosition = 0
+    if (this.playbackMode === 'song' || this.playbackMode === 'tierAudition') {
+      if (!this.state.playing && this.loopPosition === 0 && this.playbackMode === 'song') {
+        this.loopPosition = 0
+      }
+    }
     this.interludePhase = 'none'
 
     const id = Tone.getTransport().scheduleRepeat((time) => {
@@ -220,9 +334,56 @@ export class AdaptiveEngine {
     if (!this.state.playing) {
       await Tone.getTransport().start()
       this.state.playing = true
-      this.sessionActive = true
       this.notify()
     }
+  }
+
+  loadFromSongJson(raw: SongFileJson): void {
+    const playingSong = this.state.playing && this.playbackMode === 'song'
+    if (!playingSong) {
+      this.haltTransport()
+    }
+    const entry = songFromJson(EDITOR_SONG_ID, raw, 'file')
+    this.activeSong = entry
+    this.state.songId = entry.id
+    this.state.songName = entry.name
+    this.state.songDescription = entry.description
+    this.state.tierVolumes = defaultTierVolumesForSong(entry.compiled)
+    if (this.state.tier > entry.compiled.maxTier) {
+      this.state.tier = 1
+    }
+    this.notify()
+  }
+
+  private applyTransportTempo(bpm: number): void {
+    const next = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, Math.round(bpm)))
+    this.state.tempo = next
+    if (this.audioInitialized) {
+      Tone.getTransport().bpm.value = next
+    }
+  }
+
+  private haltTransport(): void {
+    this.clearSchedule()
+    this.clearScenarioTimers()
+    if (this.audioInitialized) {
+      Tone.getTransport().stop()
+      Tone.getTransport().position = 0
+    }
+    this.state.playing = false
+    this.sessionActive = false
+    this.playbackMode = 'idle'
+    this.interludePhase = 'none'
+    this.interludePattern = []
+    this.interludeClipName = null
+    this.endPhase = 'none'
+    this.endPattern = []
+    this.endingAuditionSeek = null
+    this.endingAuditionClipName = ''
+    this.loopPosition = 0
+    this.state.bar = 0
+    this.state.beat = 1
+    this.notify()
   }
 
   pause(): void {
@@ -233,6 +394,10 @@ export class AdaptiveEngine {
   }
 
   stop(): void {
+    if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
+      this.haltTransport()
+      return
+    }
     if (this.endPhase === 'playing') return
     if (!this.sessionActive) {
       this.stopImmediate()
@@ -248,16 +413,21 @@ export class AdaptiveEngine {
     Tone.getTransport().position = 0
     this.state.playing = false
     this.sessionActive = false
+    this.playbackMode = 'idle'
     this.state.bar = 0
     this.state.beat = 1
     this.interludePhase = 'none'
+    this.interludeClipName = null
     this.endPhase = 'none'
     this.endPattern = []
+    this.endingAuditionSeek = null
+    this.endingAuditionClipName = ''
     this.loopPosition = 0
     this.notify()
   }
 
   private beginEndCadence(): void {
+    if (this.playbackMode !== 'song') return
     this.clearScenarioTimers()
     this.interludePhase = 'none'
     this.interludePattern = []
@@ -314,9 +484,48 @@ export class AdaptiveEngine {
   }
 
   private onTick(time: number): void {
-    const tier = this.state.tier
     const loopTicks = this.loopTicks()
     const barTicks = this.barTicks()
+
+    if (this.playbackMode === 'endingAudition') {
+      const displayTick = this.loopPosition % loopTicks
+      const { bar, beat } = tickToBarBeat(displayTick, loopTicks, barTicks)
+      this.state.bar = bar
+      this.state.beat = beat
+
+      if (this.loopPosition >= this.endingAuditionFinishTick) {
+        this.haltTransport()
+        return
+      }
+
+      if (this.loopPosition < this.endingAuditionSwitchTick) {
+        const due = this.tierPattern(this.auditionTier).filter(
+          (n) => n.tick === displayTick && !n.interludeOnly
+        )
+        for (const note of due) {
+          this.triggerNote(note, this.auditionTier, time, false)
+        }
+      } else {
+        const dueEnd = this.endPattern.filter((n) => n.tick === this.loopPosition)
+        for (const note of dueEnd) {
+          this.triggerNote(note, this.auditionTier, time, false)
+        }
+      }
+
+      this.loopPosition++
+      const tickInBar = displayTick % barTicks
+      const beatBoundary = tickInBar % TICKS_PER_BEAT === 0
+      if (beatBoundary || displayTick % barTicks === 0) {
+        this.notify()
+      }
+      return
+    }
+
+    const tier = this.playbackMode === 'tierAudition' ? this.auditionTier : this.state.tier
+    if (this.playbackMode === 'tierAudition') {
+      this.state.tier = this.auditionTier
+    }
+
     const tickInLoop = this.loopPosition % loopTicks
     const tickInBar = tickInLoop % barTicks
     const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
@@ -326,12 +535,13 @@ export class AdaptiveEngine {
     const inEnding = this.endPhase === 'playing'
 
     this.finishEndIfDue()
-    if (this.endPhase !== 'playing') {
+    if (this.endPhase !== 'playing' && this.playbackMode === 'song') {
       this.finishInterludeIfDue()
     }
 
     const beatBoundary = tickInBar % TICKS_PER_BEAT === 0
-    const inInterlude = !inEnding && this.interludePhase === 'playing'
+    const inInterlude =
+      this.playbackMode === 'song' && !inEnding && this.interludePhase === 'playing'
 
     if (inEnding) {
       const dueEnd = this.endPattern.filter((n) => n.tick === tickInLoop)
@@ -447,6 +657,7 @@ export class AdaptiveEngine {
   }
 
   private beginTierTransition(targetTier: number): void {
+    if (this.playbackMode !== 'song' && this.playbackMode !== 'idle') return
     const maxTier = this.activeSong.compiled.maxTier
     const clamped = Math.max(MIN_TIER, Math.min(maxTier, Math.round(targetTier)))
     if (clamped === this.state.tier && this.interludePhase === 'none') return
@@ -478,6 +689,7 @@ export class AdaptiveEngine {
       tick: tickInLoop + n.tick,
     }))
     this.interludeEndTick = tickInLoop + il.lengthTicks
+    this.interludeClipName = il.name
     this.interludePhase = 'playing'
     this.notify()
   }
@@ -501,10 +713,24 @@ export class AdaptiveEngine {
     this.beginTierTransition(tier)
   }
 
-  setTempo(bpm: number): void {
-    if (this.sessionActive) return
-    this.state.tempo = Math.round(bpm)
-    Tone.getTransport().bpm.value = this.state.tempo
+  setTempo(bpm: number, target: 'song' | 'audition' = 'song'): void {
+    const next = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, Math.round(bpm)))
+    if (target === 'song') {
+      this.songTempo = next
+      if (this.sessionActive) {
+        this.notify()
+        return
+      }
+      if (this.playbackMode !== 'tierAudition' && this.playbackMode !== 'endingAudition') {
+        this.applyTransportTempo(next)
+      }
+      this.notify()
+      return
+    }
+    this.auditionTempo = next
+    if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
+      this.applyTransportTempo(next)
+    }
     this.notify()
   }
 

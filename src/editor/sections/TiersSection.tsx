@@ -4,14 +4,19 @@ import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
 import type { SongEditorMachineEvent } from '../../machines/songEditorMachine'
+import type { EngineState } from '../../audio/AdaptiveEngine'
+import { MAX_TEMPO, MIN_TEMPO } from '../../audio/types'
+import type { TransportMachineEvent } from '../../machines/transportActor'
 import type { SongDocument } from '../../model/types'
 
 type TiersSectionProps = {
   document: SongDocument
   selectedTierIndex: number
+  transportSnapshot: EngineState
   documentSend: (event: DocumentMachineEvent) => void
   songEditorSend: (event: SongEditorMachineEvent) => void
   appSend: (event: AppMachineEvent) => void
+  transportSend: (event: TransportMachineEvent) => void
 }
 
 function rolesOnTier(document: SongDocument, tierIndex: number): InstrumentRole[] {
@@ -29,9 +34,11 @@ function rolesOnTier(document: SongDocument, tierIndex: number): InstrumentRole[
 export function TiersSection({
   document,
   selectedTierIndex,
+  transportSnapshot,
   documentSend,
   songEditorSend,
   appSend,
+  transportSend,
 }: TiersSectionProps) {
   const tierIndex = Math.min(selectedTierIndex, document.tiers.length - 1)
   const tier = document.tiers[tierIndex]!
@@ -144,17 +151,24 @@ export function TiersSection({
               max={1}
               step={0.01}
               value={tier.mix[role] ?? 0.5}
-              onChange={(e) =>
+              onChange={(e) => {
+                const value = Number(e.target.value)
                 documentSend({
                   type: 'edit',
                   input: {
                     type: 'setTierMix',
                     tierIndex,
                     instrument: role as MixInstrument,
-                    value: Number(e.target.value),
+                    value,
                   },
                 })
-              }
+                transportSend({
+                  type: 'tier.instrumentVolume',
+                  tier: tierNumber,
+                  instrument: role as MixInstrument,
+                  linear: value,
+                })
+              }}
             />
             <button
               type="button"
@@ -165,6 +179,37 @@ export function TiersSection({
             </button>
           </label>
         ))}
+      </div>
+      <div className="editor-subsection">
+        <h3>Tier playback</h3>
+        <label className="editor-field">
+          <span>Audition tempo</span>
+          <input
+            type="range"
+            min={MIN_TEMPO}
+            max={MAX_TEMPO}
+            step={1}
+            value={transportSnapshot.auditionTempo}
+            onChange={(e) => transportSend({ type: 'tempo.audition', bpm: Number(e.target.value) })}
+          />
+          <output>{transportSnapshot.auditionTempo} BPM</output>
+        </label>
+        <div className="editor-row">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => transportSend({ type: 'audition.tier', tier: tierNumber })}
+          >
+            Start tier
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => transportSend({ type: 'audition.tierStop' })}
+          >
+            Stop tier
+          </button>
+        </div>
       </div>
       <button
         type="button"

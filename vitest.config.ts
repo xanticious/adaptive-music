@@ -15,6 +15,7 @@ const COVERAGE_FILES = [
 
 export default defineConfig({
   test: {
+    pool: 'vmThreads',
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
     coverage: {

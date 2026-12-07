@@ -13,7 +13,7 @@
 ## This repository
 
 - **Verified model (LemmaScript + Dafny):** `LemmaScript-files.txt` lists `src/model/lookup.ts`, `assignments.ts`, `metadata.ts`, and `notes.ts`. Higher-level edits live in `assignmentsEdit.ts`, `metadataEdit.ts`, and `notesEdit.ts` and are covered by Vitest.
-- **Commands:** `npm run validate` (format check, lint, tests—including filecheck—LemmaScript verify), `npm run verify`, `npm run verify:regen`, `npm test`. Dafny is found via `scripts/with-dafny-env.mjs` (`DAFNY_HOME`, default `D:\Programs\dafny` on Windows).
+- **Commands:** `npm run validate` (format check, lint, tests—including filecheck—LemmaScript verify, TypeScript check and Vite build), `npm run verify`, `npm run verify:regen`, `npm test`. Dafny is found via `scripts/with-dafny-env.mjs` (`DAFNY_HOME`, default `D:\Programs\dafny` on Windows).
 - **Proof layout:** `lemmascript.json` sets `"proof-dir": "proofs"`. Generated companions live under `proofs/src/model/*.dfy.gen`; edit only the matching `*.dfy`.
 
 The section below is the upstream **LemmaScript** agent rules (from [LemmaScript `AGENTS.md`](https://github.com/midspiral/LemmaScript/blob/main/AGENTS.md)). Follow it whenever you touch `//@` annotations or Dafny proofs.

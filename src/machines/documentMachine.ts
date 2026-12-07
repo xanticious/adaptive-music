@@ -12,7 +12,7 @@ import {
   newSongDocument,
   type DocumentApplyInput,
 } from '../model'
-import type { SongDocument } from '../model/types'
+import type { EditResult, SongDocument } from '../model/types'
 import type { AppRoute } from './routes'
 
 const MAX_UNDO = 100
@@ -84,6 +84,25 @@ export type DocumentMachineContext = {
 function withDocument(context: DocumentMachineContext): SongDocument {
   if (!context.document) return newSongDocument()
   return context.document
+}
+
+function applyEditFromResult(
+  context: DocumentMachineContext,
+  result: EditResult
+): Partial<DocumentMachineContext> {
+  if (result.ok === false) {
+    return { statusError: result.error }
+  }
+  const undoStack = context.document
+    ? [...context.undoStack, context.document].slice(-MAX_UNDO)
+    : context.undoStack
+  return {
+    document: result.document,
+    dirty: true,
+    undoStack,
+    redoStack: [],
+    statusError: null,
+  }
 }
 
 export const documentMachine = setup({
@@ -187,17 +206,7 @@ export const documentMachine = setup({
     applyEdit: assign(({ context, event }) => {
       if (event.type !== 'edit' || !context.document) return {}
       const result = applyDocumentEdit(context.document, event.input)
-      if (!result.ok) {
-        return { statusError: result.error }
-      }
-      const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-      return {
-        document: result.document,
-        dirty: true,
-        undoStack,
-        redoStack: [],
-        statusError: null,
-      }
+      return applyEditFromResult(context, result)
     }),
     undo: assign(({ context }) => {
       if (!context.document || context.undoStack.length === 0) return {}
@@ -243,62 +252,60 @@ export const documentMachine = setup({
       } else {
         return {}
       }
-      return { pendingConfirm: { kind: 'replace', replace }, statusError: null }
+      const pendingConfirm: PendingConfirm = { kind: 'replace', replace }
+      return { pendingConfirm, statusError: null }
     }),
     beginTimeSignatureConfirm: assign(({ event }) => {
       if (event.type !== 'request.timeSignature') return {}
-      return {
-        pendingConfirm: { kind: 'timeSignature', timeSignature: event.timeSignature },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'timeSignature',
+        timeSignature: event.timeSignature,
       }
+      return { pendingConfirm, statusError: null }
     }),
     beginRemoveTierConfirm: assign(({ event }) => {
       if (event.type !== 'request.removeTier') return {}
-      return {
-        pendingConfirm: { kind: 'removeTier', tierIndex: event.tierIndex },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'removeTier',
+        tierIndex: event.tierIndex,
       }
+      return { pendingConfirm, statusError: null }
     }),
     beginLoopLengthConfirm: assign(({ event }) => {
       if (event.type !== 'request.loopLength') return {}
-      return {
-        pendingConfirm: { kind: 'loopLength', loopLengthBars: event.loopLengthBars },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'loopLength',
+        loopLengthBars: event.loopLengthBars,
       }
+      return { pendingConfirm, statusError: null }
     }),
     beginClipLengthConfirm: assign(({ event }) => {
       if (event.type !== 'request.clipLength') return {}
-      return {
-        pendingConfirm: {
-          kind: 'clipLength',
-          library: event.library,
-          clipId: event.clipId,
-          lengthBeats: event.lengthBeats,
-        },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'clipLength',
+        library: event.library,
+        clipId: event.clipId,
+        lengthBeats: event.lengthBeats,
       }
+      return { pendingConfirm, statusError: null }
     }),
     beginRemoveClipConfirm: assign(({ event }) => {
       if (event.type !== 'request.removeClip') return {}
-      return {
-        pendingConfirm: {
-          kind: 'removeClip',
-          library: event.library,
-          clipId: event.clipId,
-        },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'removeClip',
+        library: event.library,
+        clipId: event.clipId,
       }
+      return { pendingConfirm, statusError: null }
     }),
     beginRemoveRoleConfirm: assign(({ event }) => {
       if (event.type !== 'request.removeRole') return {}
-      return {
-        pendingConfirm: {
-          kind: 'removeRole',
-          tierIndex: event.tierIndex,
-          role: event.role,
-        },
-        statusError: null,
+      const pendingConfirm: PendingConfirm = {
+        kind: 'removeRole',
+        tierIndex: event.tierIndex,
+        role: event.role,
       }
+      return { pendingConfirm, statusError: null }
     }),
     clearConfirm: assign({ pendingConfirm: null }),
     confirmDestructiveEdit: assign(({ context }) => {
@@ -341,18 +348,7 @@ export const documentMachine = setup({
           return { pendingConfirm: null }
       }
       const result = applyDocumentEdit(context.document, input)
-      if (!result.ok) {
-        return { statusError: result.error, pendingConfirm: null }
-      }
-      const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-      return {
-        document: result.document,
-        dirty: true,
-        undoStack,
-        redoStack: [],
-        statusError: null,
-        pendingConfirm: null,
-      }
+      return { ...applyEditFromResult(context, result), pendingConfirm: null }
     }),
     clearPendingNavigate: assign({ pendingNavigateRoute: null }),
   },
@@ -458,15 +454,7 @@ export const documentMachine = setup({
                 type: 'setTimeSignature',
                 timeSignature: event.timeSignature,
               })
-              if (!result.ok) return { statusError: result.error }
-              const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-              return {
-                document: result.document,
-                dirty: true,
-                undoStack,
-                redoStack: [],
-                statusError: null,
-              }
+              return applyEditFromResult(context, result)
             }),
           },
         ],
@@ -489,15 +477,7 @@ export const documentMachine = setup({
                 type: 'setLoopLengthBars',
                 loopLengthBars: event.loopLengthBars,
               })
-              if (!result.ok) return { statusError: result.error }
-              const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-              return {
-                document: result.document,
-                dirty: true,
-                undoStack,
-                redoStack: [],
-                statusError: null,
-              }
+              return applyEditFromResult(context, result)
             }),
           },
         ],
@@ -523,15 +503,7 @@ export const documentMachine = setup({
                 clipId: event.clipId,
                 lengthBeats: event.lengthBeats,
               })
-              if (!result.ok) return { statusError: result.error }
-              const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-              return {
-                document: result.document,
-                dirty: true,
-                undoStack,
-                redoStack: [],
-                statusError: null,
-              }
+              return applyEditFromResult(context, result)
             }),
           },
         ],
@@ -564,15 +536,7 @@ export const documentMachine = setup({
                       purgeReferences: false,
                     } as const)
               const result = applyDocumentEdit(context.document, input)
-              if (!result.ok) return { statusError: result.error }
-              const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-              return {
-                document: result.document,
-                dirty: true,
-                undoStack,
-                redoStack: [],
-                statusError: null,
-              }
+              return applyEditFromResult(context, result)
             }),
           },
         ],
@@ -594,15 +558,7 @@ export const documentMachine = setup({
                 tierIndex: event.tierIndex,
                 role: event.role,
               })
-              if (!result.ok) return { statusError: result.error }
-              const undoStack = [...context.undoStack, context.document].slice(-MAX_UNDO)
-              return {
-                document: result.document,
-                dirty: true,
-                undoStack,
-                redoStack: [],
-                statusError: null,
-              }
+              return applyEditFromResult(context, result)
             }),
           },
         ],

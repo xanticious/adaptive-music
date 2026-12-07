@@ -3,6 +3,7 @@ import { importSong } from './importExport'
 import {
   clipLengthChangeNeedsConfirm,
   documentHasAnyNotes,
+  endingAssignmentPlayLabel,
   endingClipUsageCount,
   interludeClipUsageCount,
   loopLengthChangeNeedsConfirm,
@@ -55,6 +56,23 @@ describe('documentQueries', () => {
     })
     expect(loopLengthChangeNeedsConfirm(doc, 2)).toBe(true)
     expect(clipLengthChangeNeedsConfirm(doc, 'interludes', 'clip', 2)).toBe(true)
-    expect(documentHasAnyNotes({ ...doc, tiers: [{ notes: [] }] })).toBe(true)
+    const tier = doc.tiers[0]
+    if (!tier) throw new Error('missing tier')
+    expect(documentHasAnyNotes({ ...doc, tiers: [{ ...tier, notes: [] }] })).toBe(true)
+  })
+
+  it('formats ending assignment play labels', () => {
+    const doc = importSong({
+      name: 'T',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }, { notes: [] }, { notes: [] }],
+      endings: { hit: { name: 'Orchestra Hit', lengthBeats: 2, notes: [] } },
+      endingAssignments: [{ tier: 3, at: '3.3', ending: 'hit' }],
+    })
+    const row = doc.endingAssignments[0]
+    if (!row) throw new Error('missing assignment')
+    expect(endingAssignmentPlayLabel(doc, row.id)).toBe('Tier 3 at 3.3 · Orchestra Hit')
   })
 })

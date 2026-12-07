@@ -1,17 +1,54 @@
 import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
 import type { DocumentMachineEvent } from '../../machines/documentMachine'
-import { endingClipUsageCount } from '../../model'
+import type { EngineState } from '../../audio/AdaptiveEngine'
+import type { TransportMachineEvent } from '../../machines/transportActor'
+import type { SongEditorMachineEvent } from '../../machines/songEditorMachine'
+import { endingAssignmentPlayLabel, endingClipUsageCount } from '../../model'
 import type { SongDocument } from '../../model/types'
 
 type EndingsSectionProps = {
   document: SongDocument
+  transportSnapshot: EngineState
+  selectedEndingAssignmentId: string | null
   documentSend: (event: DocumentMachineEvent) => void
+  songEditorSend: (event: SongEditorMachineEvent) => void
   appSend: (event: AppMachineEvent) => void
+  transportSend: (event: TransportMachineEvent) => void
 }
 
-export function EndingsSection({ document, documentSend, appSend }: EndingsSectionProps) {
+export function EndingsSection({
+  document,
+  transportSnapshot,
+  selectedEndingAssignmentId,
+  documentSend,
+  songEditorSend,
+  appSend,
+  transportSend,
+}: EndingsSectionProps) {
   const clips = Object.values(document.endings)
+
+  const assignmentRows = document.endingAssignments
+  const playAssignmentId =
+    selectedEndingAssignmentId ??
+    (assignmentRows.length === 1 ? (assignmentRows[0]?.id ?? null) : null)
+
+  const playEnding = () => {
+    if (!playAssignmentId) return
+    const row = assignmentRows.find((entry) => entry.id === playAssignmentId)
+    if (!row) return
+    const clip = document.endings[row.endingId]
+    if (!clip) return
+    const tier = row.tier ?? transportSnapshot.tier
+    transportSend({
+      type: 'audition.ending',
+      tier,
+      atBar: row.at.bar,
+      atBeat: row.at.beat,
+      endingId: row.endingId,
+      clipName: clip.name,
+    })
+  }
 
   const addAssignment = () => {
     const first = clips[0]
@@ -132,6 +169,35 @@ export function EndingsSection({ document, documentSend, appSend }: EndingsSecti
       </button>
 
       <h3>Assignments</h3>
+      {assignmentRows.length > 1 ? (
+        <label className="editor-field">
+          <span>Play assignment</span>
+          <select
+            value={playAssignmentId ?? ''}
+            onChange={(e) =>
+              songEditorSend({
+                type: 'selectEndingAssignment',
+                id: e.target.value || null,
+              })
+            }
+          >
+            <option value="">Choose…</option>
+            {assignmentRows.map((row) => (
+              <option key={row.id} value={row.id}>
+                {endingAssignmentPlayLabel(document, row.id)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <button
+        type="button"
+        className="btn-primary"
+        disabled={!playAssignmentId}
+        onClick={playEnding}
+      >
+        Play ending
+      </button>
       <table className="editor-table">
         <thead>
           <tr>
@@ -143,8 +209,12 @@ export function EndingsSection({ document, documentSend, appSend }: EndingsSecti
           </tr>
         </thead>
         <tbody>
-          {document.endingAssignments.map((row) => (
-            <tr key={row.id}>
+          {assignmentRows.map((row) => (
+            <tr
+              key={row.id}
+              className={row.id === playAssignmentId ? 'is-selected' : undefined}
+              onClick={() => songEditorSend({ type: 'selectEndingAssignment', id: row.id })}
+            >
               <td>
                 <select
                   value={row.endingId}

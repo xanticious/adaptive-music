@@ -66,3 +66,11 @@ export function partLabel(doc: SongDocument, partId: string): string | null {
 export function partExists(doc: SongDocument, partId: string): boolean {
   return partLabel(doc, partId) !== null
 }
+
+export function endingAssignmentPlayLabel(doc: SongDocument, assignmentId: string): string | null {
+  const row = doc.endingAssignments.find((entry) => entry.id === assignmentId)
+  if (!row) return null
+  const tierPart = row.tier !== undefined ? `Tier ${row.tier}` : 'Any tier'
+  const clipName = doc.endings[row.endingId]?.name ?? row.endingId
+  return `${tierPart} at ${row.at.bar}.${row.at.beat} · ${clipName}`
+}
