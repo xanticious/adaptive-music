@@ -22,6 +22,19 @@ export type TransportMachineEvent =
       endingId: string
       clipName: string
     }
+  | {
+      type: 'audition.partTier'
+      tier: number
+      startBar: number
+      startBeat: number
+      startSixteenth: number
+      endBar: number | null
+      endBeat: number | null
+      endSixteenth: number | null
+      loop: boolean
+      playEndingOnStop: boolean
+    }
+  | { type: 'audition.partClip'; library: 'interlude' | 'ending'; clipId: string }
   | { type: 'tempo.song'; bpm: number }
   | { type: 'tempo.audition'; bpm: number }
   | { type: 'masterVolume'; linear: number }
@@ -82,6 +95,28 @@ function applyTransportEvent(event: TransportMachineEvent): void {
         event.clipName
       )
       break
+    case 'audition.partTier':
+      void engine.startPartTierAudition(
+        event.tier,
+        {
+          bar: event.startBar,
+          beat: event.startBeat,
+          sixteenth: event.startSixteenth,
+        },
+        event.endBar === null
+          ? null
+          : {
+              bar: event.endBar,
+              beat: event.endBeat ?? 1,
+              sixteenth: event.endSixteenth ?? 0,
+            },
+        event.loop,
+        event.playEndingOnStop
+      )
+      break
+    case 'audition.partClip':
+      void engine.startPartClipAudition(event.library, event.clipId)
+      break
     case 'tempo.song':
       engine.setTempo(event.bpm, 'song')
       break
@@ -131,6 +166,8 @@ export const transportMachine = setup({
     'audition.tier': { actions: ['dispatch', 'syncSnapshot'] },
     'audition.tierStop': { actions: ['dispatch', 'syncSnapshot'] },
     'audition.ending': { actions: ['dispatch', 'syncSnapshot'] },
+    'audition.partTier': { actions: ['dispatch', 'syncSnapshot'] },
+    'audition.partClip': { actions: ['dispatch', 'syncSnapshot'] },
     'tempo.song': { actions: ['dispatch', 'syncSnapshot'] },
     'tempo.audition': { actions: ['dispatch', 'syncSnapshot'] },
     masterVolume: { actions: ['dispatch', 'syncSnapshot'] },

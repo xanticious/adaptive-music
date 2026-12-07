@@ -28,7 +28,21 @@ import {
   setTierMixValue,
   updateTier,
 } from './tiers'
-import type { ClipId, EditResult, InterludeAssignment, MixInstrument, SongDocument } from './types'
+import {
+  deleteNotesOnPart,
+  insertNoteOnPart,
+  moveNotesOnPart,
+  resizeNotesOnPart,
+  transposeNotesOnPart,
+} from './partNotesEdit'
+import type {
+  ClipId,
+  EditResult,
+  InterludeAssignment,
+  MixInstrument,
+  Note,
+  SongDocument,
+} from './types'
 
 export type DocumentApplyInput =
   | { type: 'setMetadata'; name?: string; description?: string; key?: string }
@@ -72,6 +86,17 @@ export type DocumentApplyInput =
     }
   | { type: 'removeInterludeAssignment'; id: string }
   | { type: 'removeEndingAssignment'; id: string }
+  | { type: 'insertNoteOnPart'; partId: string; note: Note }
+  | { type: 'deleteNotesOnPart'; partId: string; selection: Note[] }
+  | { type: 'resizeNotesOnPart'; partId: string; selection: Note[]; deltaDuration: number }
+  | { type: 'moveNotesOnPart'; partId: string; selection: Note[]; deltaTicks: number }
+  | {
+      type: 'transposeNotesOnPart'
+      partId: string
+      selection: Note[]
+      mode: 'diatonic' | 'chromatic'
+      direction: -1 | 1
+    }
 
 export function applyDocumentEdit(doc: SongDocument, input: DocumentApplyInput): EditResult {
   switch (input.type) {
@@ -131,6 +156,16 @@ export function applyDocumentEdit(doc: SongDocument, input: DocumentApplyInput):
       return removeInterludeAssignment(doc, input.id)
     case 'removeEndingAssignment':
       return removeEndingAssignment(doc, input.id)
+    case 'insertNoteOnPart':
+      return insertNoteOnPart(doc, input.partId, input.note)
+    case 'deleteNotesOnPart':
+      return deleteNotesOnPart(doc, input.partId, input.selection)
+    case 'resizeNotesOnPart':
+      return resizeNotesOnPart(doc, input.partId, input.selection, input.deltaDuration)
+    case 'moveNotesOnPart':
+      return moveNotesOnPart(doc, input.partId, input.selection, input.deltaTicks)
+    case 'transposeNotesOnPart':
+      return transposeNotesOnPart(doc, input.partId, input.selection, input.mode, input.direction)
     default: {
       const _exhaustive: never = input
       return _exhaustive

@@ -4,6 +4,7 @@ import {
   appActor,
   documentActor,
   libraryActor,
+  notesEditorActor,
   songEditorActor,
   transportActor,
 } from './machines/appActor'
@@ -44,6 +45,7 @@ export function AppRoot() {
   const documentContext = useSelector(documentActor, (s) => s.context)
   const libraryEntries = useSelector(libraryActor, (s) => s.context.entries)
   const songEditorContext = useSelector(songEditorActor, (s) => s.context)
+  const notesEditorContext = useSelector(notesEditorActor, (s) => s.context)
   const transportSnapshot = useSelector(transportActor, (s) => s.context.snapshot)
   const document = documentContext.document
 
@@ -52,6 +54,7 @@ export function AppRoot() {
       lastDocumentRef.current = document
       if (document) {
         songEditorActor.send({ type: 'document.replaced' })
+        notesEditorActor.send({ type: 'document.replaced' })
       }
     }
   }, [document])
@@ -105,6 +108,18 @@ export function AppRoot() {
         />
       )
     case 'notes':
-      return <NotesEditor document={document} partId={route.partId} appSend={appSend} />
+      return (
+        <NotesEditor
+          document={document}
+          documentContext={documentContext}
+          partId={route.partId}
+          notesContext={notesEditorContext}
+          appSend={appSend}
+          documentSend={documentActor.send.bind(documentActor)}
+          notesSend={notesEditorActor.send.bind(notesEditorActor)}
+          transportSnapshot={transportSnapshot}
+          transportSend={sendTransport}
+        />
+      )
   }
 }

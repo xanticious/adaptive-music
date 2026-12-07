@@ -23,7 +23,7 @@ import { SoundfontEngine } from './soundfontEngine'
 import { parseScenario, stepHasTiming, stepToTick } from './scenario'
 import { barBeatToTick, tickToBarBeat } from './songTiming'
 
-export type PlaybackMode = 'idle' | 'song' | 'tierAudition' | 'endingAudition'
+export type PlaybackMode = 'idle' | 'song' | 'tierAudition' | 'endingAudition' | 'partAudition'
 
 export type EndingAuditionStatus = {
   tier: number
@@ -126,6 +126,14 @@ export class AdaptiveEngine {
   private endingAuditionClipName = ''
   private endingAuditionSwitchTick = 0
   private endingAuditionFinishTick = 0
+
+  private partAuditionTier = 1
+  private partAuditionClipId = ''
+  private partAuditionClipLibrary: 'interlude' | 'ending' | null = null
+  private partRangeStartTick = 0
+  private partRangeEndTick = 0
+  private partLoop = false
+  private partPlayEndingOnStop = false
 
   state: EngineState = {
     playing: false,
@@ -251,7 +259,11 @@ export class AdaptiveEngine {
   }
 
   async start(): Promise<void> {
-    if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
+    if (
+      this.playbackMode === 'tierAudition' ||
+      this.playbackMode === 'endingAudition' ||
+      this.playbackMode === 'partAudition'
+    ) {
       this.haltTransport()
     }
     if (this.playbackMode === 'idle') {
@@ -274,6 +286,68 @@ export class AdaptiveEngine {
     this.state.tier = clamped
     this.loopPosition = 0
     this.applyTransportTempo(this.auditionTempo)
+    await this.startTransport()
+  }
+
+  async startPartTierAudition(
+    tier: number,
+    start: { bar: number; beat: number; sixteenth?: number },
+    end: { bar: number; beat: number; sixteenth?: number } | null,
+    loop: boolean,
+    playEndingOnStop: boolean
+  ): Promise<void> {
+    this.haltTransport()
+    const maxTier = this.activeSong.compiled.maxTier
+    const tierClamped = Math.max(MIN_TIER, Math.min(maxTier, Math.round(tier)))
+    const barTicks = this.barTicks()
+    const loopTicks = this.loopTicks()
+    const startTick =
+      barBeatToTick(start.bar, start.beat, start.sixteenth ?? 0, barTicks) % loopTicks
+    const endTick = end
+      ? barBeatToTick(end.bar, end.beat, end.sixteenth ?? 0, barTicks) % loopTicks
+      : loopTicks
+    const rangeEnd = endTick > startTick ? endTick : loopTicks
+
+    this.playbackMode = 'partAudition'
+    this.sessionActive = false
+    this.partAuditionTier = tierClamped
+    this.partAuditionClipLibrary = null
+    this.partAuditionClipId = ''
+    this.partRangeStartTick = startTick
+    this.partRangeEndTick = rangeEnd
+    this.partLoop = loop
+    this.partPlayEndingOnStop = playEndingOnStop
+    this.endPhase = 'none'
+    this.endPattern = []
+    this.auditionTier = tierClamped
+    this.state.tier = tierClamped
+    this.loopPosition = startTick
+    this.applyTransportTempo(this.auditionTempo)
+    await this.startTransport()
+  }
+
+  async startPartClipAudition(library: 'interlude' | 'ending', clipId: string): Promise<void> {
+    this.haltTransport()
+    const compiled =
+      library === 'interlude'
+        ? this.activeSong.compiled.interludes.get(clipId)
+        : this.activeSong.compiled.endings.get(clipId)
+    if (!compiled) return
+
+    const lengthTicks = compiled.lengthTicks
+
+    this.playbackMode = 'partAudition'
+    this.endPhase = 'none'
+    this.endPattern = []
+    this.sessionActive = false
+    this.partAuditionClipLibrary = library
+    this.partAuditionClipId = clipId
+    this.partRangeStartTick = 0
+    this.partRangeEndTick = lengthTicks
+    this.partLoop = false
+    this.partPlayEndingOnStop = false
+    this.loopPosition = 0
+    this.applyTransportTempo(this.songTempo)
     await this.startTransport()
   }
 
@@ -380,6 +454,8 @@ export class AdaptiveEngine {
     this.endPattern = []
     this.endingAuditionSeek = null
     this.endingAuditionClipName = ''
+    this.partAuditionClipLibrary = null
+    this.partAuditionClipId = ''
     this.loopPosition = 0
     this.state.bar = 0
     this.state.beat = 1
@@ -394,6 +470,14 @@ export class AdaptiveEngine {
   }
 
   stop(): void {
+    if (this.playbackMode === 'partAudition') {
+      if (this.partPlayEndingOnStop && this.partAuditionClipLibrary === null) {
+        this.beginPartEndCadence()
+        return
+      }
+      this.haltTransport()
+      return
+    }
     if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
       this.haltTransport()
       return
@@ -422,7 +506,35 @@ export class AdaptiveEngine {
     this.endPattern = []
     this.endingAuditionSeek = null
     this.endingAuditionClipName = ''
+    this.partAuditionClipLibrary = null
+    this.partAuditionClipId = ''
     this.loopPosition = 0
+    this.notify()
+  }
+
+  private beginPartEndCadence(): void {
+    if (this.playbackMode !== 'partAudition' || this.partAuditionClipLibrary !== null) return
+    const loopTicks = this.loopTicks()
+    const barTicks = this.barTicks()
+    const tickInLoop = this.loopPosition % loopTicks
+    const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
+    const tier = this.partAuditionTier
+    const ending = resolveEnding(this.activeSong.compiled, tier, bar, beat)
+
+    this.endPattern = ending.notes.map((n) => ({
+      ...n,
+      tick: tickInLoop + n.tick,
+    }))
+    this.endFinishTick = tickInLoop + ending.lengthTicks
+    this.endPhase = 'playing'
+    this.playbackMode = 'song'
+    this.sessionActive = false
+    this.state.tier = tier
+
+    if (!this.state.playing) {
+      void Tone.getTransport().start()
+      this.state.playing = true
+    }
     this.notify()
   }
 
@@ -486,6 +598,60 @@ export class AdaptiveEngine {
   private onTick(time: number): void {
     const loopTicks = this.loopTicks()
     const barTicks = this.barTicks()
+
+    if (this.playbackMode === 'partAudition') {
+      const loopTicks = this.loopTicks()
+      const barTicks = this.barTicks()
+      const tickInLoop = this.loopPosition % loopTicks
+      const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
+      this.state.bar = bar
+      this.state.beat = beat
+
+      if (this.loopPosition >= this.partRangeEndTick) {
+        if (this.partPlayEndingOnStop && this.partAuditionClipLibrary === null) {
+          this.beginPartEndCadence()
+          return
+        }
+        if (this.partLoop) {
+          this.loopPosition = this.partRangeStartTick
+          this.notify()
+          return
+        }
+        this.haltTransport()
+        return
+      }
+
+      if (this.partAuditionClipLibrary === 'interlude') {
+        const clip = this.activeSong.compiled.interludes.get(this.partAuditionClipId)
+        const pattern = clip?.notes ?? []
+        const due = pattern.filter((n) => n.tick === this.loopPosition)
+        for (const note of due) {
+          this.triggerNote(note, this.partAuditionTier, time, false)
+        }
+      } else if (this.partAuditionClipLibrary === 'ending') {
+        const clip = this.activeSong.compiled.endings.get(this.partAuditionClipId)
+        const pattern = clip?.notes ?? []
+        const due = pattern.filter((n) => n.tick === this.loopPosition)
+        for (const note of due) {
+          this.triggerNote(note, this.partAuditionTier, time, false)
+        }
+      } else {
+        const due = this.tierPattern(this.partAuditionTier).filter(
+          (n) => n.tick === tickInLoop && !n.interludeOnly
+        )
+        for (const note of due) {
+          this.triggerNote(note, this.partAuditionTier, time, false)
+        }
+      }
+
+      this.loopPosition++
+      const tickInBar = tickInLoop % barTicks
+      const beatBoundary = tickInBar % TICKS_PER_BEAT === 0
+      if (beatBoundary || tickInLoop % barTicks === 0) {
+        this.notify()
+      }
+      return
+    }
 
     if (this.playbackMode === 'endingAudition') {
       const displayTick = this.loopPosition % loopTicks
@@ -721,14 +887,28 @@ export class AdaptiveEngine {
         this.notify()
         return
       }
-      if (this.playbackMode !== 'tierAudition' && this.playbackMode !== 'endingAudition') {
-        this.applyTransportTempo(next)
+      const partTierAudition =
+        this.playbackMode === 'partAudition' && this.partAuditionClipLibrary === null
+      const partClipAudition =
+        this.playbackMode === 'partAudition' && this.partAuditionClipLibrary !== null
+      if (
+        this.playbackMode !== 'tierAudition' &&
+        this.playbackMode !== 'endingAudition' &&
+        !partTierAudition
+      ) {
+        if (this.playbackMode !== 'partAudition' || partClipAudition) {
+          this.applyTransportTempo(next)
+        }
       }
       this.notify()
       return
     }
     this.auditionTempo = next
-    if (this.playbackMode === 'tierAudition' || this.playbackMode === 'endingAudition') {
+    if (
+      this.playbackMode === 'tierAudition' ||
+      this.playbackMode === 'endingAudition' ||
+      (this.playbackMode === 'partAudition' && this.partAuditionClipLibrary === null)
+    ) {
       this.applyTransportTempo(next)
     }
     this.notify()
