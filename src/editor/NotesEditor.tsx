@@ -22,9 +22,11 @@ import {
 } from '../model'
 import type { Note, SongDocument } from '../model/types'
 import { NotesPlaybackSection } from './notes/NotesPlaybackSection'
+import { NotesToolbar } from './notes/NotesToolbar'
 import { PianoRoll } from './notes/PianoRoll'
-
-const DURATIONS = [1, 2, 4, 8, 12, 16] as const
+import { Preview } from './notes/Preview'
+import { Staff } from './notes/Staff'
+import type { NotesEditorView } from '../machines/notesEditorMachine'
 
 type NotesEditorProps = {
   document: SongDocument | null
@@ -181,6 +183,16 @@ export function NotesEditor({
     documentSend({ type: 'edit', input: { type: 'insertNoteOnPart', partId, note } })
   }
 
+  const view = notesContext.view
+  const preview = notesContext.preview
+
+  const views: { id: NotesEditorView; label: string; disabled?: boolean }[] = [
+    { id: 'staff', label: 'Staff' },
+    { id: 'pianoRoll', label: 'Piano roll' },
+    { id: 'leadSheet', label: 'Lead sheet', disabled: true },
+    { id: 'abc', label: 'ABC', disabled: true },
+  ]
+
   return (
     <div className="editor-shell">
       <header className="editor-header editor-toolbar">
@@ -239,20 +251,42 @@ export function NotesEditor({
           </section>
 
           <section className="editor-section">
-            <h2>Duration</h2>
+            <h2>View</h2>
             <div className="editor-row">
-              {DURATIONS.map((d) => (
+              {views.map((v) => (
                 <button
-                  key={d}
+                  key={v.id}
                   type="button"
-                  className={notesContext.toolbarDuration === d ? 'tier-chip active' : 'tier-chip'}
-                  onClick={() => notesSend({ type: 'setToolbarDuration', duration: d })}
+                  className={view === v.id && !preview ? 'tier-chip active' : 'tier-chip'}
+                  disabled={v.disabled}
+                  onClick={() => notesSend({ type: 'setView', view: v.id })}
                 >
-                  {d}
+                  {v.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className={preview ? 'tier-chip active' : 'tier-chip'}
+                onClick={() => notesSend({ type: 'setPreview', enabled: !preview })}
+              >
+                Preview
+              </button>
             </div>
           </section>
+
+          {!preview ? (
+            <section className="editor-section">
+              <h2>Duration</h2>
+              <NotesToolbar
+                toolbarDuration={notesContext.toolbarDuration}
+                dragEnabled={view === 'staff'}
+                onSelectDuration={(duration) => notesSend({ type: 'setToolbarDuration', duration })}
+              />
+              {view !== 'staff' ? (
+                <p className="staff-hint">Sixteenth counts — drag durations onto the staff view.</p>
+              ) : null}
+            </section>
+          ) : null}
 
           <NotesPlaybackSection
             document={document}
@@ -264,38 +298,84 @@ export function NotesEditor({
           />
 
           <section className="editor-section">
-            <h2>Piano roll</h2>
-            <PianoRoll
-              document={document}
-              partId={partId}
-              role={role}
-              selectedKeys={notesContext.selectedKeys}
-              toolbarDuration={notesContext.toolbarDuration}
-              pianoDrag={notesContext.pianoDrag}
-              notesSend={notesSend}
-              onSelectNote={handleSelectNote}
-              onInsertNote={insertNote}
-              onSetCursor={(cursor) => {
-                notesSend({ type: 'setCursor', cursor })
-                notesSend({ type: 'setPlayRangeStart', position: cursor })
-              }}
-            />
+            <h2>{preview ? 'Preview' : view === 'staff' ? 'Staff' : 'Piano roll'}</h2>
+            {preview ? (
+              <Preview document={document} partId={partId} />
+            ) : view === 'staff' ? (
+              <Staff
+                document={document}
+                partId={partId}
+                role={role}
+                selectedKeys={notesContext.selectedKeys}
+                toolbarDuration={notesContext.toolbarDuration}
+                staffDrag={notesContext.staffDrag}
+                notesSend={notesSend}
+                onSelectNote={handleSelectNote}
+                onInsertNote={insertNote}
+                onClearSpan={(startTick, spanDuration) => {
+                  documentSend({
+                    type: 'edit',
+                    input: {
+                      type: 'clearNotesSpanOnPart',
+                      partId,
+                      role,
+                      startTick,
+                      spanDuration,
+                    },
+                  })
+                }}
+                onNudgeNotes={(sel, deltaTicks, deltaMidi) => {
+                  documentSend({
+                    type: 'edit',
+                    input: {
+                      type: 'nudgeNotesOnPart',
+                      partId,
+                      selection: sel,
+                      deltaTicks,
+                      deltaMidi,
+                    },
+                  })
+                }}
+                onSetCursor={(cursor) => {
+                  notesSend({ type: 'setCursor', cursor })
+                  notesSend({ type: 'setPlayRangeStart', position: cursor })
+                }}
+              />
+            ) : (
+              <PianoRoll
+                document={document}
+                partId={partId}
+                role={role}
+                selectedKeys={notesContext.selectedKeys}
+                toolbarDuration={notesContext.toolbarDuration}
+                pianoDrag={notesContext.pianoDrag}
+                notesSend={notesSend}
+                onSelectNote={handleSelectNote}
+                onInsertNote={insertNote}
+                onSetCursor={(cursor) => {
+                  notesSend({ type: 'setCursor', cursor })
+                  notesSend({ type: 'setPlayRangeStart', position: cursor })
+                }}
+              />
+            )}
             {notesContext.statusMessage ? (
               <p className="status-line error">{notesContext.statusMessage}</p>
             ) : null}
-            {selection.length > 0 ? (
-              <p className="status-line">
-                {selection.length} selected
-                {notesShareStart(selection)
-                  ? ` · chord ${chordGroupInNotes(partNotesForRole(document, partId, role), role, notesShareStart(selection)!).length} notes`
-                  : ''}
-              </p>
-            ) : (
-              <p className="status-line">
-                Cursor bar {notesContext.cursor.bar}.{notesContext.cursor.beat}.
-                {notesContext.cursor.sixteenth}
-              </p>
-            )}
+            {!preview ? (
+              selection.length > 0 ? (
+                <p className="status-line">
+                  {selection.length} selected
+                  {notesShareStart(selection)
+                    ? ` · chord ${chordGroupInNotes(partNotesForRole(document, partId, role), role, notesShareStart(selection)!).length} notes`
+                    : ''}
+                </p>
+              ) : (
+                <p className="status-line">
+                  Cursor bar {notesContext.cursor.bar}.{notesContext.cursor.beat}.
+                  {notesContext.cursor.sixteenth}
+                </p>
+              )
+            ) : null}
           </section>
         </>
       )}

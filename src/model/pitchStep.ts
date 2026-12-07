@@ -40,3 +40,23 @@ export function diatonicStepMidi(keyLabel: string, midi: number, direction: -1 |
 export function chromaticStepMidi(midi: number, direction: -1 | 1): number {
   return clampMidi(midi + direction)
 }
+
+export function nearestDiatonicMidi(keyLabel: string, midi: number): number {
+  const pitches = diatonicPitchesNear(keyLabel, midi)
+  if (pitches.length === 0) return clampMidi(midi)
+  let best = pitches[0]!
+  let bestDist = Math.abs(midi - best)
+  for (const p of pitches) {
+    const dist = Math.abs(midi - p)
+    if (dist < bestDist) {
+      best = p
+      bestDist = dist
+    }
+  }
+  return clampMidi(best)
+}
+
+export function isDiatonicInKey(keyLabel: string, midi: number): boolean {
+  const pitches = diatonicPitchesNear(keyLabel, midi)
+  return pitches.some((p) => p === clampMidi(midi))
+}

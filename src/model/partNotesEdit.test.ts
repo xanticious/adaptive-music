@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
-import { insertNoteOnPart, moveNotesOnPart, noteKey, resizeNotesOnPart } from './partNotesEdit'
+import {
+  clearNotesSpanOnPart,
+  insertNoteOnPart,
+  moveNotesOnPart,
+  noteKey,
+  resizeNotesOnPart,
+} from './partNotesEdit'
 import type { Note } from './types'
 
 const baseNote = (overrides: Partial<Note> = {}): Note => ({
@@ -64,6 +70,26 @@ describe('partNotesEdit', () => {
     expect(moved.ok).toBe(true)
     if (moved.ok) {
       expect(moved.document.tiers[0]!.notes[0]!.beat).toBe(2)
+    }
+  })
+
+  it('clears notes overlapping a rest span on one role', () => {
+    const doc = importSong({
+      name: 'C',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 2,
+      tiers: [
+        {
+          notes: [baseNote({ duration: 4 }), baseNote({ role: 'bass', midi: 48, duration: 4 })],
+        },
+      ],
+    })
+    const cleared = clearNotesSpanOnPart(doc, 'tier:1', 'melody', 0, 4)
+    expect(cleared.ok).toBe(true)
+    if (cleared.ok) {
+      expect(cleared.document.tiers[0]!.notes).toHaveLength(1)
+      expect(cleared.document.tiers[0]!.notes[0]!.role).toBe('bass')
     }
   })
 

@@ -8,6 +8,16 @@ export type PianoDragState = {
   midi: number
 }
 
+export type NotesEditorView = 'staff' | 'pianoRoll' | 'leadSheet' | 'abc'
+
+export type StaffDragState = {
+  noteKey: string
+  originTick: number
+  originMidi: number
+  pointerTick: number
+  pointerMidi: number
+}
+
 export type NotesEditorMachineEvent =
   | { type: 'openPart'; partId: string }
   | { type: 'selectRole'; role: InstrumentRole }
@@ -24,6 +34,11 @@ export type NotesEditorMachineEvent =
   | { type: 'pianoDrag.start'; startTick: number; endTick: number; midi: number }
   | { type: 'pianoDrag.update'; endTick: number; midi: number }
   | { type: 'pianoDrag.clear' }
+  | { type: 'setView'; view: NotesEditorView }
+  | { type: 'setPreview'; enabled: boolean }
+  | { type: 'staffDrag.start'; noteKey: string; originTick: number; originMidi: number }
+  | { type: 'staffDrag.update'; pointerTick: number; pointerMidi: number }
+  | { type: 'staffDrag.clear' }
   | { type: 'document.replaced' }
 
 export type NotesEditorMachineContext = {
@@ -38,6 +53,9 @@ export type NotesEditorMachineContext = {
   playEndingOnStop: boolean
   statusMessage: string | null
   pianoDrag: PianoDragState | null
+  view: NotesEditorView
+  preview: boolean
+  staffDrag: StaffDragState | null
 }
 
 const defaultCursor: GridPosition = { bar: 1, beat: 1, sixteenth: 0 }
@@ -55,6 +73,9 @@ function resetForPart(partId: string): Partial<NotesEditorMachineContext> {
     playEndingOnStop: false,
     statusMessage: null,
     pianoDrag: null,
+    view: 'pianoRoll',
+    preview: false,
+    staffDrag: null,
   }
 }
 
@@ -133,6 +154,37 @@ export const notesEditorMachine = setup({
       }
     }),
     clearPianoDrag: assign({ pianoDrag: null }),
+    assignView: assign(({ event }) => {
+      if (event.type !== 'setView') return {}
+      return { view: event.view, preview: false }
+    }),
+    assignPreview: assign(({ event }) => {
+      if (event.type !== 'setPreview') return {}
+      return { preview: event.enabled, staffDrag: null, pianoDrag: null }
+    }),
+    startStaffDrag: assign(({ event }) => {
+      if (event.type !== 'staffDrag.start') return {}
+      return {
+        staffDrag: {
+          noteKey: event.noteKey,
+          originTick: event.originTick,
+          originMidi: event.originMidi,
+          pointerTick: event.originTick,
+          pointerMidi: event.originMidi,
+        },
+      }
+    }),
+    updateStaffDrag: assign(({ event, context }) => {
+      if (event.type !== 'staffDrag.update' || !context.staffDrag) return {}
+      return {
+        staffDrag: {
+          ...context.staffDrag,
+          pointerTick: event.pointerTick,
+          pointerMidi: event.pointerMidi,
+        },
+      }
+    }),
+    clearStaffDrag: assign({ staffDrag: null }),
   },
 }).createMachine({
   id: 'notesEditor',
@@ -148,6 +200,9 @@ export const notesEditorMachine = setup({
     playEndingOnStop: false,
     statusMessage: null,
     pianoDrag: null,
+    view: 'pianoRoll',
+    preview: false,
+    staffDrag: null,
   }),
   on: {
     openPart: { actions: 'assignOpenPart' },
@@ -166,5 +221,10 @@ export const notesEditorMachine = setup({
     'pianoDrag.start': { actions: 'startPianoDrag' },
     'pianoDrag.update': { actions: 'updatePianoDrag' },
     'pianoDrag.clear': { actions: 'clearPianoDrag' },
+    setView: { actions: 'assignView' },
+    setPreview: { actions: 'assignPreview' },
+    'staffDrag.start': { actions: 'startStaffDrag' },
+    'staffDrag.update': { actions: 'updateStaffDrag' },
+    'staffDrag.clear': { actions: 'clearStaffDrag' },
   },
 })

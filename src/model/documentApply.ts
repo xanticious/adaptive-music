@@ -29,9 +29,11 @@ import {
   updateTier,
 } from './tiers'
 import {
+  clearNotesSpanOnPart,
   deleteNotesOnPart,
   insertNoteOnPart,
   moveNotesOnPart,
+  nudgeNotesOnPart,
   resizeNotesOnPart,
   transposeNotesOnPart,
 } from './partNotesEdit'
@@ -96,6 +98,20 @@ export type DocumentApplyInput =
       selection: Note[]
       mode: 'diatonic' | 'chromatic'
       direction: -1 | 1
+    }
+  | {
+      type: 'clearNotesSpanOnPart'
+      partId: string
+      role: InstrumentRole
+      startTick: number
+      spanDuration: number
+    }
+  | {
+      type: 'nudgeNotesOnPart'
+      partId: string
+      selection: Note[]
+      deltaTicks: number
+      deltaMidi: number
     }
 
 export function applyDocumentEdit(doc: SongDocument, input: DocumentApplyInput): EditResult {
@@ -166,6 +182,16 @@ export function applyDocumentEdit(doc: SongDocument, input: DocumentApplyInput):
       return moveNotesOnPart(doc, input.partId, input.selection, input.deltaTicks)
     case 'transposeNotesOnPart':
       return transposeNotesOnPart(doc, input.partId, input.selection, input.mode, input.direction)
+    case 'clearNotesSpanOnPart':
+      return clearNotesSpanOnPart(
+        doc,
+        input.partId,
+        input.role,
+        input.startTick,
+        input.spanDuration
+      )
+    case 'nudgeNotesOnPart':
+      return nudgeNotesOnPart(doc, input.partId, input.selection, input.deltaTicks, input.deltaMidi)
     default: {
       const _exhaustive: never = input
       return _exhaustive

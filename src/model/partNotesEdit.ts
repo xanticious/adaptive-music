@@ -287,3 +287,85 @@ export function tickFromPosition(
   const barTicks = ticksPerBar(timeSignature)
   return barBeatToTick(pos.bar, pos.beat, pos.sixteenth, barTicks)
 }
+
+export function clearNotesSpanOnPart(
+  doc: SongDocument,
+  partId: string,
+  role: InstrumentRole,
+  startTick: number,
+  spanDuration: number
+): EditResult {
+  if (spanDuration < 1) return { ok: false, document: doc, error: 'Invalid span' }
+  const ref = parsePartRef(partId)
+  if (!ref) return { ok: false, document: doc, error: 'Invalid part' }
+  const notes = readPartNotes(doc, ref)
+  if (!notes) return { ok: false, document: doc, error: 'Invalid part' }
+  const spanEnd = startTick + spanDuration
+  const nextNotes = notes.filter((n) => {
+    if (n.role !== role) return true
+    const nStart = noteStartTick(n, doc.timeSignature)
+    const nEnd = nStart + n.duration
+    return !(nStart < spanEnd && nEnd > startTick)
+  })
+  if (nextNotes.length === notes.length) return { ok: true, document: doc }
+  return withPartNotes(doc, ref, nextNotes)
+}
+
+export function nudgeNotesOnPart(
+  doc: SongDocument,
+  partId: string,
+  selection: Note[],
+  deltaTicks: number,
+  deltaMidi: number
+): EditResult {
+  if (selection.length === 0) return { ok: false, document: doc, error: 'Nothing selected' }
+  if (deltaTicks === 0 && deltaMidi === 0) return { ok: true, document: doc }
+  const ref = parsePartRef(partId)
+  if (!ref) return { ok: false, document: doc, error: 'Invalid part' }
+  const notes = readPartNotes(doc, ref)
+  if (!notes) return { ok: false, document: doc, error: 'Invalid part' }
+  const containerTicks = partContainerTicks(doc, ref)
+  if (containerTicks === null) return { ok: false, document: doc, error: 'Invalid part' }
+
+  const movedKeys = new Set(selection.map((n) => noteKey(n)))
+  const probes: Note[] = []
+
+  for (const n of selection) {
+    const startTick = noteStartTick(n, doc.timeSignature)
+    const newStart = startTick + deltaTicks
+    const newEnd = newStart + n.duration
+    if (newStart < 0 || newEnd > containerTicks) {
+      return { ok: false, document: doc, error: 'Past end of part' }
+    }
+    const pos = tickToPosition(newStart, doc.timeSignature, containerTicks)
+    const nextMidi = clampMidi(n.midi + deltaMidi)
+    probes.push({ ...n, ...pos, midi: nextMidi })
+  }
+
+  for (const probe of probes) {
+    for (const other of notes) {
+      if (movedKeys.has(noteKey(other))) continue
+      if (notesOverlap(probe, other, doc.timeSignature)) {
+        return { ok: false, document: doc, error: 'Would overlap' }
+      }
+    }
+  }
+  for (let i = 0; i < probes.length; i++) {
+    for (let j = i + 1; j < probes.length; j++) {
+      if (notesOverlap(probes[i]!, probes[j]!, doc.timeSignature)) {
+        return { ok: false, document: doc, error: 'Would overlap' }
+      }
+    }
+  }
+
+  const probeByKey = new Map<string, Note>()
+  for (let i = 0; i < selection.length; i++) {
+    probeByKey.set(noteKey(selection[i]!), probes[i]!)
+  }
+
+  const nextNotes = notes.map((n) => {
+    const replacement = probeByKey.get(noteKey(n))
+    return replacement ?? n
+  })
+  return withPartNotes(doc, ref, nextNotes)
+}
