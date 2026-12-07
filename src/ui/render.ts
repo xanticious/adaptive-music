@@ -71,7 +71,9 @@ export function mountApp(engine: AdaptiveEngine, root: HTMLElement): void {
     const sel = root.querySelector<HTMLSelectElement>('#song-select')!
     const current = engine.state.songId
     sel.innerHTML = songs
-      .map((s) => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${s.name}</option>`)
+      .map(
+        (s) => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${s.name}</option>`
+      )
       .join('')
   }
 

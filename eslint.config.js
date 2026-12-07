@@ -2,6 +2,7 @@ import eslint from '@eslint/js'
 import tsParser from '@typescript-eslint/parser'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
+import { noCodeCommentsPlugin } from './scripts/eslint-plugin-no-code-comments.mjs'
 
 const editorPlayerRestrictedReact = {
   files: ['src/editor/**/*.{ts,tsx}', 'src/player/**/*.{ts,tsx}'],
@@ -68,6 +69,15 @@ export default [
       'no-unused-vars': 'off',
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: {
+      'no-code-comments': noCodeCommentsPlugin,
+    },
+    rules: {
+      'no-code-comments/disallow': 'error',
+    },
+  },
   editorPlayerRestrictedReact,
   modelIsolation,
   {
@@ -82,12 +92,6 @@ export default [
     },
   },
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'proofs/**',
-      '**/*.dfy.gen',
-      'scripts/**',
-    ],
+    ignores: ['dist/**', 'node_modules/**', 'proofs/**', '**/*.dfy.gen', 'scripts/**'],
   },
 ]

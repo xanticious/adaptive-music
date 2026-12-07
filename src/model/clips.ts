@@ -6,11 +6,7 @@ function clipIds(doc: SongDocument): Set<string> {
   return new Set(Object.keys(doc.interludes).concat(Object.keys(doc.endings)))
 }
 
-export function addInterludeClip(
-  doc: SongDocument,
-  name: string,
-  lengthBeats: number
-): EditResult {
+export function addInterludeClip(doc: SongDocument, name: string, lengthBeats: number): EditResult {
   const ids = clipIds(doc)
   const id = uniqueClipId(name, ids)
   const clip: Clip = { id, name, lengthBeats: Math.max(1, lengthBeats), notes: [] }

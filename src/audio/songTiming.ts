@@ -1,6 +1,5 @@
 const TICKS_PER_QUARTER = 4
 
-/** Sixteenth-note ticks in one bar for common time signatures. */
 export function ticksPerBar(timeSignature: string): number {
   const [numStr, denStr] = timeSignature.split('/')
   const num = Number(numStr)
@@ -22,9 +21,7 @@ export function barBeatToTick(
   sixteenthInBeat = 0,
   barTicks = 16
 ): number {
-  return (
-    (bar - 1) * barTicks + (beat - 1) * TICKS_PER_BEAT + Math.max(0, sixteenthInBeat)
-  )
+  return (bar - 1) * barTicks + (beat - 1) * TICKS_PER_BEAT + Math.max(0, sixteenthInBeat)
 }
 
 export function beatsToTicks(beats: number): number {

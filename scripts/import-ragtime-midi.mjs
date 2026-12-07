@@ -7,10 +7,8 @@ const { Midi } = pkg
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
 
-const MIDI_PATH =
-  process.argv[2] ?? 'c:/Users/tonyl/Downloads/virtualpiano-take-1.mid'
-const OUT_PATH =
-  process.argv[3] ?? path.join(ROOT, 'src/songs/ragtime.json')
+const MIDI_PATH = process.argv[2] ?? 'c:/Users/tonyl/Downloads/virtualpiano-take-1.mid'
+const OUT_PATH = process.argv[3] ?? path.join(ROOT, 'src/songs/ragtime.json')
 
 const MIDI_BPM = 120
 const LOOP_BARS = 16
@@ -56,9 +54,7 @@ function sixFromPosition(bar, beat, sixteenth) {
 
 function midiToMelodyNotes(midiBytes) {
   const midi = new Midi(midiBytes)
-  const raw = midi.tracks
-    .flatMap((t) => t.notes)
-    .sort((a, b) => a.time - b.time || a.midi - b.midi)
+  const raw = midi.tracks.flatMap((t) => t.notes).sort((a, b) => a.time - b.time || a.midi - b.midi)
 
   const events = []
   for (let i = 0; i < raw.length; i++) {

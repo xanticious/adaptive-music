@@ -8,12 +8,13 @@
     "generate:songs": "node scripts/generate-songs.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "node scripts/with-dafny-env.mjs npx lsc check --backend=dafny",
-    "verify:regen": "node scripts/with-dafny-env.mjs npx lsc regen --backend=dafny"
+    "verify:regen": "node scripts/with-dafny-env.mjs npx lsc regen --backend=dafny",
+    "validate": "npm run format:check && npm run lint && npm test && npm run verify"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -21,9 +22,11 @@
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "happy-dom": "^15.11.7",
     "lemmascript": "^0.6.18",
     "prettier": "^3.10.2",
     "typescript": "~5.8.3",

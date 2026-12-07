@@ -18,9 +18,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse 120% 80% at 50% -30%, #1a2840 0%, transparent 55%),
-    var(--bg);
+  background: radial-gradient(ellipse 120% 80% at 50% -30%, #1a2840 0%, transparent 55%), var(--bg);
   color: var(--text);
 }
 
@@ -187,13 +185,7 @@ input[type='range']:disabled {
   bottom: 0;
   height: 8%;
   border-radius: 0 0 999px 999px;
-  background: linear-gradient(
-    180deg,
-    #ff9a5c 0%,
-    #e85d4a 35%,
-    #6ba3ff 70%,
-    #3d8bff 100%
-  );
+  background: linear-gradient(180deg, #ff9a5c 0%, #e85d4a 35%, #6ba3ff 70%, #3d8bff 100%);
   box-shadow: 0 0 18px rgba(107, 163, 255, 0.35);
   transition: height 0.35s ease;
 }
@@ -218,7 +210,9 @@ input[type='range']:disabled {
   color: var(--muted);
   opacity: 0.55;
   cursor: pointer;
-  transition: color 0.2s, opacity 0.2s;
+  transition:
+    color 0.2s,
+    opacity 0.2s;
 }
 
 .tier-thermo-mark:hover {

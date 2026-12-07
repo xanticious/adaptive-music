@@ -70,5 +70,4 @@ export interface SongDocument {
 }
 
 export type EditResult<T = SongDocument> =
-  | { ok: true; document: T }
-  | { ok: false; document: T; error: string }
+  { ok: true; document: T } | { ok: false; document: T; error: string }

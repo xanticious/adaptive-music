@@ -1,3 +1,8 @@
 dist
 node_modules
 proofs/**/*.dfy.gen
+.cursor
+.lemmascript
+data
+design
+src/songs

@@ -22,7 +22,18 @@ const TIER_ACTIVE = {
   7: ['melody', 'strings_pad', 'harmony', 'bass', 'cello', 'kick', 'hat', 'snare'],
   8: ['melody', 'strings_pad', 'harmony', 'bass', 'cello', 'kick', 'hat', 'snare', 'tutti'],
   9: ['melody', 'strings_pad', 'harmony', 'bass', 'cello', 'horns', 'kick', 'hat', 'snare'],
-  10: ['melody', 'strings_pad', 'harmony', 'bass', 'cello', 'horns', 'organ', 'synth_lead', 'kick', 'snare'],
+  10: [
+    'melody',
+    'strings_pad',
+    'harmony',
+    'bass',
+    'cello',
+    'horns',
+    'organ',
+    'synth_lead',
+    'kick',
+    'snare',
+  ],
   11: [
     'melody',
     'strings_pad',
@@ -152,16 +163,12 @@ function buildLegacyLoopPattern(songName, progression, melodyDensity) {
       tickToEvent(barBeat(bar, 12), 'hat', { degree: 0, duration: 1, gain: 0.22 })
     )
     if (excited || scary) {
-      notes.push(
-        tickToEvent(barBeat(bar, 10), 'kick', { degree: 0, duration: 2, gain: 0.45 })
-      )
+      notes.push(tickToEvent(barBeat(bar, 10), 'kick', { degree: 0, duration: 2, gain: 0.45 }))
     }
   }
 
   for (let bar = 1; bar <= 8; bar++) {
-    notes.push(
-      tickToEvent(barBeat(bar, 4), 'snare', { degree: 0, duration: 2, gain: 0.45 })
-    )
+    notes.push(tickToEvent(barBeat(bar, 4), 'snare', { degree: 0, duration: 2, gain: 0.45 }))
     if (bar % 2 === 0 || excited) {
       notes.push(
         tickToEvent(barBeat(bar, 14), 'snare', { degree: 0, duration: 2, gain: 0.35 }),
@@ -384,14 +391,32 @@ function buildDemoSong(name) {
 function buildDefaultInterlude(key) {
   return [
     { bar: 1, beat: 1, role: 'snare', duration: 1, gain: 0.5, degree: 0 },
-    { bar: 1, beat: 1, sixteenth: 2, role: 'melody', degree: 2, octave: 1, duration: 2, gain: 0.38 },
+    {
+      bar: 1,
+      beat: 1,
+      sixteenth: 2,
+      role: 'melody',
+      degree: 2,
+      octave: 1,
+      duration: 2,
+      gain: 0.38,
+    },
   ]
 }
 
 function buildResetInterlude(key) {
   return [
     { bar: 1, beat: 1, role: 'tutti', degree: 0, octave: 0, duration: 2, gain: 0.45 },
-    { bar: 1, beat: 1, sixteenth: 2, role: 'melody', degree: 4, octave: 1, duration: 2, gain: 0.35 },
+    {
+      bar: 1,
+      beat: 1,
+      sixteenth: 2,
+      role: 'melody',
+      degree: 4,
+      octave: 1,
+      duration: 2,
+      gain: 0.35,
+    },
     { bar: 1, beat: 2, role: 'snare', duration: 1, gain: 0.48, degree: 0 },
     { bar: 1, beat: 2, sixteenth: 2, role: 'melody', degree: 0, octave: 1, duration: 3, gain: 0.4 },
   ]
@@ -494,13 +519,40 @@ function buildRagtimeSong() {
     for (const beat of [1, 3]) {
       bassChords.push(
         { bar, beat, role: 'harmony', degree: root, octave: -1, duration: 3, gain: 0.3 },
-        { bar, beat, sixteenth: 2, role: 'harmony', degree: (root + 2) % 7, octave: -1, duration: 2, gain: 0.28 }
+        {
+          bar,
+          beat,
+          sixteenth: 2,
+          role: 'harmony',
+          degree: (root + 2) % 7,
+          octave: -1,
+          duration: 2,
+          gain: 0.28,
+        }
       )
     }
 
     embellish.push(
-      { bar, beat: 2, sixteenth: 2, role: 'melody', degree: root + 1, octave: 2, duration: 1, gain: 0.28 },
-      { bar, beat: 4, sixteenth: 1, role: 'harmony', degree: root + 1, octave: 1, duration: 1, gain: 0.26 }
+      {
+        bar,
+        beat: 2,
+        sixteenth: 2,
+        role: 'melody',
+        degree: root + 1,
+        octave: 2,
+        duration: 1,
+        gain: 0.28,
+      },
+      {
+        bar,
+        beat: 4,
+        sixteenth: 1,
+        role: 'harmony',
+        degree: root + 1,
+        octave: 1,
+        duration: 1,
+        gain: 0.26,
+      }
     )
 
     drums.push(
@@ -513,7 +565,16 @@ function buildRagtimeSong() {
     )
 
     saxLine.push(
-      { bar, beat: 1, sixteenth: 2, role: 'sax', degree: root + 4, octave: 0, duration: 5, gain: 0.38 },
+      {
+        bar,
+        beat: 1,
+        sixteenth: 2,
+        role: 'sax',
+        degree: root + 4,
+        octave: 0,
+        duration: 5,
+        gain: 0.38,
+      },
       { bar, beat: 3, role: 'sax', degree: root + 2, octave: 0, duration: 6, gain: 0.36 }
     )
   }
@@ -570,13 +631,7 @@ function buildRagtimeSong() {
         name: 'Tier 6 — Embellishments',
         description: 'Glissandos, chromatic neighbors',
         items: ['Piano melody', 'Boom-chuck bass', 'Alto line', 'Bass chords', 'Piano flourishes'],
-        notes: [
-          ...melodyNotes,
-          ...bassBoomChuck,
-          ...harmonyLine,
-          ...bassChords,
-          ...embellish,
-        ],
+        notes: [...melodyNotes, ...bassBoomChuck, ...harmonyLine, ...bassChords, ...embellish],
       },
       {
         name: 'Tier 7 — Drums',
@@ -616,10 +671,7 @@ function slug(name) {
     .replace(/^-|-$/g, '')
 }
 
-const songs = [
-  ...Object.keys(DEMO_META).map(buildDemoSong),
-  buildRagtimeSong(),
-]
+const songs = [...Object.keys(DEMO_META).map(buildDemoSong), buildRagtimeSong()]
 
 for (const song of songs) {
   const file = path.join(outDir, `${slug(song.name)}.json`)

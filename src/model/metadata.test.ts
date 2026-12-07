@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'vitest'
 import { importSong } from './importExport'
+import {
+  noteStartsBeforeContainer,
+  tierNotesAfterMeterWipe,
+  trimNotesInContainer,
+} from './metadata'
 import { setLoopLengthBars, setTimeSignature } from './metadataEdit'
 import { resizeNotesOnTier } from './notesEdit'
+
+describe('metadata container helpers', () => {
+  it('noteStartsBeforeContainer compares against container ticks', () => {
+    const inside = { bar: 1, beat: 1, sixteenth: 0, duration: 4 }
+    const outside = { bar: 2, beat: 1, sixteenth: 0, duration: 4 }
+    expect(noteStartsBeforeContainer(inside, 16, '4/4')).toBe(true)
+    expect(noteStartsBeforeContainer(outside, 16, '4/4')).toBe(false)
+  })
+
+  it('tierNotesAfterMeterWipe removes every note', () => {
+    expect(tierNotesAfterMeterWipe([{ bar: 1, beat: 1, sixteenth: 0, duration: 4 }])).toEqual([])
+  })
+
+  it('trimNotesInContainer keeps, truncates, or drops notes', () => {
+    const keep = [{ bar: 1, beat: 1, sixteenth: 0, duration: 4 }]
+    expect(trimNotesInContainer(keep, 16, '4/4')).toEqual(keep)
+
+    const truncate = [{ bar: 1, beat: 1, sixteenth: 0, duration: 20 }]
+    const shortened = trimNotesInContainer(truncate, 16, '4/4')
+    expect(shortened).toHaveLength(1)
+    expect(shortened[0]!.duration).toBe(16)
+
+    const drop = [{ bar: 2, beat: 1, sixteenth: 0, duration: 4 }]
+    expect(trimNotesInContainer(drop, 16, '4/4')).toHaveLength(0)
+
+    const zeroLength = [{ bar: 1, beat: 1, sixteenth: 0, duration: 1 }]
+    expect(trimNotesInContainer(zeroLength, 0, '4/4')).toHaveLength(0)
+  })
+})
 
 describe('setTimeSignature', () => {
   it('wipes notes when meter changes', () => {
@@ -10,7 +44,9 @@ describe('setTimeSignature', () => {
       key: 'C Major',
       timeSignature: '4/4',
       loopLengthBars: 4,
-      tiers: [{ notes: [{ bar: 1, beat: 1, sixteenth: 0, role: 'melody', midi: 60, duration: 4 }] }],
+      tiers: [
+        { notes: [{ bar: 1, beat: 1, sixteenth: 0, role: 'melody', midi: 60, duration: 4 }] },
+      ],
     })
     const result = setTimeSignature(doc, '3/4')
     expect(result.ok).toBe(true)

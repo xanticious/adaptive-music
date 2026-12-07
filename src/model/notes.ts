@@ -38,7 +38,6 @@ export function notesOverlap(a: SpanNote, b: SpanNote, timeSignature: string): b
   return aStart < bEnd && bStart < aEnd
 }
 
-/** LemmaScript/Dafny: see `ClampMidiInRange` in `proofs/src/model/notes.dfy`. */
 export function clampMidi(midi: number): number {
   const rounded = Math.round(midi)
   if (rounded < 0) return 0
@@ -46,7 +45,6 @@ export function clampMidi(midi: number): number {
   return rounded
 }
 
-/** LemmaScript/Dafny: see `DurationAtLeastOneOk` in `proofs/src/model/notes.dfy`. */
 export function durationAtLeastOne(duration: number): number {
   if (duration < 1) return 1
   return duration

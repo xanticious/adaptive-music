@@ -18,7 +18,6 @@ export interface NoteEventJson {
 export interface SongTierJson {
   name?: string
   description?: string
-  /** Human-readable lines for the tier thermometer panel */
   items?: readonly string[]
   notes: NoteEventJson[]
   mix?: Partial<Record<InstrumentRole | 'pad' | 'heartbeat', number>>
@@ -26,7 +25,6 @@ export interface SongTierJson {
 
 export interface InterludeJson {
   name?: string
-  /** Transition length in quarter-note beats (4/4-style beats). */
   lengthBeats: number
   notes: NoteEventJson[]
 }
@@ -35,7 +33,6 @@ export interface TransitionJson {
   from: number
   to: number
   interlude: string
-  /** Quarter-length beat position, e.g. "4.1". Omitted means any beat for this pair. */
   at?: string
 }
 

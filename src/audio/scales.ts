@@ -45,7 +45,6 @@ export function chordSemitonesForKey(key: ParsedKey): [number, number, number] {
   return [0, 4, 7]
 }
 
-/** @deprecated use chordSemitonesForKey — kept for soundfont tutti calls during migration */
 export function chordSemitonesForSong(_songName: string): [number, number, number] {
   return [0, 4, 7]
 }

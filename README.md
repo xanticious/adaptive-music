@@ -16,11 +16,11 @@ Built-in songs live in [`src/songs/`](src/songs/) (including **Ragtime**). Optio
 
 ## Controls
 
-| Input | Action |
-|--------|--------|
-| **↑** / **↓** | Tier up / down (transition interlude) |
-| **Thermometer** | Click any tier number to jump |
-| **Home** | Reset to Tier 1 (transition interlude) |
+| Input                  | Action                                     |
+| ---------------------- | ------------------------------------------ |
+| **↑** / **↓**          | Tier up / down (transition interlude)      |
+| **Thermometer**        | Click any tier number to jump              |
+| **Home**               | Reset to Tier 1 (transition interlude)     |
 | **1–5** or SFX buttons | Coin, damage, jump, item, low-health sting |
 
 Choose **song** and **tempo** before **Start** — both stay locked until **Stop** (including while paused with **Rest**).
@@ -30,19 +30,16 @@ Choose **song** and **tempo** before **Start** — both stay locked until **Stop
 ```bash
 npm install
 npm run dev
-npm test
-npm run lint
+npm run validate
 ```
 
-The app boots through React (`src/main.tsx` → `src/player/PlayerHost.tsx`) and still mounts the existing player UI.
+`npm run validate` runs Prettier check, ESLint, Vitest with **90%** coverage thresholds (statements, branches, functions, lines on required `src/model` and `src/machines` files), colocated test filecheck, and LemmaScript/Dafny verification. Run it after each editor phase before merging.
+
+The app boots through React (`src/main.tsx` → `AppRoot`) with XState routing; the player UI is unchanged at `/player`.
 
 ### Verification
 
-Formal contracts for core editor model functions use [LemmaScript](https://github.com/midspiral/LemmaScript) and **Dafny 4.x**. `npm run verify` prepends `DAFNY_HOME` (default on Windows: `D:\Programs\dafny`) to `PATH` for that command only — you do **not** need a global PATH entry unless you want to run `dafny` directly in a shell.
-
-```bash
-npm run verify
-```
+Formal contracts for core editor model functions use [LemmaScript](https://github.com/midspiral/LemmaScript) and **Dafny 4.x**. `npm run verify` (part of `validate`) prepends `DAFNY_HOME` (default on Windows: `D:\Programs\dafny`) to `PATH` for that command only — you do **not** need a global PATH entry unless you want to run `dafny` directly in a shell.
 
 Set `DAFNY_HOME` if Dafny lives elsewhere (for example `export DAFNY_HOME=/opt/dafny` on Linux).
 

@@ -6,8 +6,7 @@ import { spawnSync } from 'node:child_process'
 
 const defaultWin = 'D:\\Programs\\dafny'
 const dafnyHome =
-  process.env.DAFNY_HOME ??
-  (process.platform === 'win32' ? defaultWin : '/usr/local/bin')
+  process.env.DAFNY_HOME ?? (process.platform === 'win32' ? defaultWin : '/usr/local/bin')
 
 const pathKey = process.platform === 'win32' ? 'Path' : 'PATH'
 const existing = process.env[pathKey] ?? ''

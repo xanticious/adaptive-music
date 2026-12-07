@@ -3,7 +3,6 @@ import { WorkletSynthesizer } from 'spessasynth_lib'
 import workletProcessorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import type { InstrumentRole } from './patterns'
 
-/** General MIDI programs (GeneralUser GS). */
 const GM_PROGRAM: Partial<Record<InstrumentRole, number>> = {
   melody: 80,
   bass: 33,

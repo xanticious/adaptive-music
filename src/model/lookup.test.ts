@@ -8,6 +8,50 @@ import { resolveEndingId, resolveInterludeId } from './lookup'
 import { buildLookupFromSongFile } from './lookupWire'
 
 describe('resolveInterludeId', () => {
+  it('returns the song default when from and to tiers match', () => {
+    const doc = importSong({
+      name: 'Same',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }],
+      interludes: { default: { lengthBeats: 1, notes: [] } },
+    })
+    const index = buildLookupIndex(doc)
+    expect(resolveInterludeId(index, 1, 1, 2, 1)).toBe('default')
+  })
+
+  it('falls back to the song default interlude', () => {
+    const doc = importSong({
+      name: 'Fallback',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }, { notes: [] }],
+      interludes: { only: { lengthBeats: 1, notes: [] } },
+      interludeDefaults: { song: 'only', byFromTier: {} },
+    })
+    const index = buildLookupIndex(doc)
+    expect(resolveInterludeId(index, 1, 2, 1, 1)).toBe('only')
+  })
+
+  it('uses from-tier default before song default', () => {
+    const doc = importSong({
+      name: 'From',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }, { notes: [] }],
+      interludes: {
+        default: { lengthBeats: 1, notes: [] },
+        leave: { lengthBeats: 1, notes: [] },
+      },
+      interludeDefaults: { song: 'default', byFromTier: { 1: 'leave' } },
+    })
+    const index = buildLookupIndex(doc)
+    expect(resolveInterludeId(index, 1, 2, 1, 1)).toBe('leave')
+  })
+
   it('prefers beat-specific assignment over any-beat', () => {
     const doc = importSong({
       name: 'Fixture',

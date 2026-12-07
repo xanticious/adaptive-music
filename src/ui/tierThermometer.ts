@@ -86,9 +86,7 @@ export function updateTierThermometer(root: HTMLElement, tier: number, song: Com
       const classes = ['tier-detail-item']
       if (highlights.has(item.id)) classes.push('is-new')
       const changed = diff.changed.find((c) => c.to.id === item.id)
-      const titleAttr = changed
-        ? ` title="Was: ${escapeHtml(changed.from.label)}"`
-        : ''
+      const titleAttr = changed ? ` title="Was: ${escapeHtml(changed.from.label)}"` : ''
       return `<li class="${classes.join(' ')}"${titleAttr}>${escapeHtml(item.label)}</li>`
     })
     .join('')

@@ -13,7 +13,10 @@ function isSpaDocumentRequest(urlPath: string, method: string | undefined): bool
     return false
   }
   if (urlPath.includes('.')) return false
-  if (urlPath === '/' || SPA_ROUTE_PREFIXES.some((p) => urlPath === p || urlPath.startsWith(`${p}/`))) {
+  if (
+    urlPath === '/' ||
+    SPA_ROUTE_PREFIXES.some((p) => urlPath === p || urlPath.startsWith(`${p}/`))
+  ) {
     return true
   }
   return false

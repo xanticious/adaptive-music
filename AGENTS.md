@@ -1,9 +1,19 @@
 # Agent guide — adaptive-music
 
+## Architecture and style
+
+- **React is render-only.** No business logic and no app state in React components (`src/editor/`, `src/player/`, shells). Views subscribe with `@xstate/react` and send events; machines and actors own route, document, selection, transport, and forms.
+- **Business logic lives in `src/model/`** (and related pure modules). Implement decisions there as functions that return new data or `{ ok, document, error }`; do not mutate inputs.
+- **Formal specs:** Add LemmaScript `//@ requires`, `//@ ensures`, and `//@ verify` on business-logic functions that should be trusted. Files listed in `LemmaScript-files.txt` must pass `npm run verify`.
+- **No code comments** in TypeScript/TSX under `src/` (enforced by ESLint). LemmaScript annotations (`//@ …`) are allowed. Prefer clear names and small functions over commentary.
+- **Unit tests:** Each non-excluded source file under `src/` must have a colocated `*.test.ts` (see `src/filecheck.test.ts` and `.filecheck.excludes.json`). Pure types, barrels, React shells, and legacy audio/UI may be listed in the excludes file until they gain tests.
+- **Coverage:** `npm test` runs Vitest with V8 coverage. Measured files are the same pure modules as in `vitest.config.ts` (`src/model/*` and `src/machines/*` that filecheck requires). Global thresholds are 90% for statements, branches, functions, and lines.
+- **After every implementation phase,** run `npm run validate` and fix failures before stopping. Validation must pass cleanly (no warnings treated as success).
+
 ## This repository
 
 - **Verified model (LemmaScript + Dafny):** `LemmaScript-files.txt` lists `src/model/lookup.ts`, `assignments.ts`, `metadata.ts`, and `notes.ts`. Higher-level edits live in `assignmentsEdit.ts`, `metadataEdit.ts`, and `notesEdit.ts` and are covered by Vitest.
-- **Commands:** `npm run verify`, `npm run verify:regen`, `npm test`. Dafny is found via `scripts/with-dafny-env.mjs` (`DAFNY_HOME`, default `D:\Programs\dafny` on Windows).
+- **Commands:** `npm run validate` (format check, lint, tests—including filecheck—LemmaScript verify), `npm run verify`, `npm run verify:regen`, `npm test`. Dafny is found via `scripts/with-dafny-env.mjs` (`DAFNY_HOME`, default `D:\Programs\dafny` on Windows).
 - **Proof layout:** `lemmascript.json` sets `"proof-dir": "proofs"`. Generated companions live under `proofs/src/model/*.dfy.gen`; edit only the matching `*.dfy`.
 
 The section below is the upstream **LemmaScript** agent rules (from [LemmaScript `AGENTS.md`](https://github.com/midspiral/LemmaScript/blob/main/AGENTS.md)). Follow it whenever you touch `//@` annotations or Dafny proofs.
@@ -21,7 +31,7 @@ A verification toolchain for TypeScript. The user writes ordinary TS with `//@ `
 - **Dafny** — one `.dfy.gen` (always regeneratable) + one `.dfy` (the source of truth where proof additions accumulate). Diff must be additions-only.
 - **Lean 4 / Velvet 2** — four files: `.types.lean` + `.def.lean` are generated; `.spec.lean` + `.proof.lean` are hand-written.
 
-Whatever you do, the TS file is the source of truth for *the program*. The hand-written verification files are the source of truth for *the proof*. Don't conflate them.
+Whatever you do, the TS file is the source of truth for _the program_. The hand-written verification files are the source of truth for _the proof_. Don't conflate them.
 
 ## Toolchain commands
 

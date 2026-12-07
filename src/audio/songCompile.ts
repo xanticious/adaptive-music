@@ -1,5 +1,11 @@
 import type { InstrumentRole, ScheduledNote } from './patterns'
-import { chordSemitonesForKey, degreeToMidi, parseKey, parsePitchToMidi, type ParsedKey } from './scales'
+import {
+  chordSemitonesForKey,
+  degreeToMidi,
+  parseKey,
+  parsePitchToMidi,
+  type ParsedKey,
+} from './scales'
 import type {
   EndingJson,
   InterludeJson,
@@ -16,9 +22,7 @@ export interface CompiledTier {
   index: number
   name: string
   description: string
-  /** Raw tier-authored notes */
   layer: ScheduledNote[]
-  /** Full loop pattern while playing this tier */
   pattern: ScheduledNote[]
   items: { id: string; label: string }[]
   mix: Partial<Record<MixInstrument, number>>
@@ -72,8 +76,7 @@ function compileNote(
   barTicks: number,
   loopTicks: number
 ): ScheduledNote {
-  const tick =
-    barBeatToTick(raw.bar, raw.beat ?? 1, raw.sixteenth ?? 0, barTicks) % loopTicks
+  const tick = barBeatToTick(raw.bar, raw.beat ?? 1, raw.sixteenth ?? 0, barTicks) % loopTicks
   const note: ScheduledNote = {
     tick,
     role: raw.role,
@@ -94,7 +97,10 @@ function compileNotes(
   return list.map((n) => compileNote(n, key, barTicks, loopTicks))
 }
 
-function tierItems(tier: SongTierJson, roles: Set<InstrumentRole>): { id: string; label: string }[] {
+function tierItems(
+  tier: SongTierJson,
+  roles: Set<InstrumentRole>
+): { id: string; label: string }[] {
   if (tier.items?.length) {
     return tier.items.map((label, i) => ({ id: `item-${i}`, label }))
   }
@@ -107,7 +113,16 @@ function defaultInterlude(): InterludeJson {
     lengthBeats: 1,
     notes: [
       { bar: 1, beat: 1, role: 'snare', duration: 1, gain: 0.45, degree: 0 },
-      { bar: 1, beat: 1, sixteenth: 2, role: 'melody', degree: 2, octave: 1, duration: 2, gain: 0.35 },
+      {
+        bar: 1,
+        beat: 1,
+        sixteenth: 2,
+        role: 'melody',
+        degree: 2,
+        octave: 1,
+        duration: 2,
+        gain: 0.35,
+      },
     ],
   }
 }

@@ -140,8 +140,7 @@ export class AdaptiveEngine {
     this.state.sessionActive = this.sessionActive
     this.state.maxTier = this.activeSong.compiled.maxTier
     this.state.interlude = this.interludePhase === 'playing'
-    this.state.interludeTargetTier =
-      this.interludePhase === 'playing' ? this.interludeToTier : null
+    this.state.interludeTargetTier = this.interludePhase === 'playing' ? this.interludeToTier : null
     this.state.ending = this.endPhase === 'playing'
     this.state.soundfontStatus = this.soundfont.statusMessage
     this.onStateChange?.({
@@ -266,7 +265,7 @@ export class AdaptiveEngine {
     const loopTicks = this.loopTicks()
     const barTicks = this.barTicks()
     const tickInLoop = this.loopPosition % loopTicks
-  const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
+    const { bar, beat } = tickToBarBeat(tickInLoop, loopTicks, barTicks)
     const ending = resolveEnding(this.activeSong.compiled, this.state.tier, bar, beat)
 
     this.endPattern = ending.notes.map((n) => ({
@@ -345,9 +344,7 @@ export class AdaptiveEngine {
         this.triggerInterludeNote(note, time)
       }
     } else {
-      const due = this.tierPattern(tier).filter(
-        (n) => n.tick === tickInLoop && !n.interludeOnly
-      )
+      const due = this.tierPattern(tier).filter((n) => n.tick === tickInLoop && !n.interludeOnly)
       for (const note of due) {
         this.triggerNote(note, tier, time, false)
       }
@@ -370,12 +367,7 @@ export class AdaptiveEngine {
     this.playNote(note, linear, time)
   }
 
-  private triggerNote(
-    note: ScheduledNote,
-    tier: number,
-    time: number,
-    _interlude: boolean
-  ): void {
+  private triggerNote(note: ScheduledNote, tier: number, time: number, _interlude: boolean): void {
     const linear = this.mixGain(tier, note.role, note.gain ?? 0.5)
     this.playNote(note, linear, time)
   }
@@ -548,8 +540,7 @@ export class AdaptiveEngine {
   }
 
   seekToBarBeat(bar: number, beat: number, sixteenth = 0): void {
-    const tick =
-      barBeatToTick(bar, beat, sixteenth, this.barTicks()) % this.loopTicks()
+    const tick = barBeatToTick(bar, beat, sixteenth, this.barTicks()) % this.loopTicks()
     this.loopPosition = tick
     Tone.getTransport().seconds = tick * this.sixteenthSeconds()
     this.state.bar = bar

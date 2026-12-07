@@ -9,7 +9,16 @@ const SYNTHETIC_FALLBACK_ENDING_ID = '*'
 function defaultInterludeNotes(): NoteEventJson[] {
   return [
     { bar: 1, beat: 1, role: 'snare', duration: 1, gain: 0.45, degree: 0 },
-    { bar: 1, beat: 1, sixteenth: 2, role: 'melody', degree: 2, octave: 1, duration: 2, gain: 0.35 },
+    {
+      bar: 1,
+      beat: 1,
+      sixteenth: 2,
+      role: 'melody',
+      degree: 2,
+      octave: 1,
+      duration: 2,
+      gain: 0.35,
+    },
   ]
 }
 
@@ -84,7 +93,10 @@ export function importSong(raw: SongFileJson): SongDocument {
   const endingAssignments: SongDocument['endingAssignments'] = []
 
   if (isLegacyFile(raw)) {
-    const endingSource: Record<string, { lengthBeats: number; notes: NoteEventJson[]; name?: string }> = {
+    const endingSource: Record<
+      string,
+      { lengthBeats: number; notes: NoteEventJson[]; name?: string }
+    > = {
       [SYNTHETIC_FALLBACK_ENDING_ID]: {
         lengthBeats: 2,
         notes: defaultEndingNotes(),
@@ -156,9 +168,8 @@ export function importSong(raw: SongFileJson): SongDocument {
   const seenPairSlots = new Set<string>()
   for (const t of explicit) {
     const at = t.at ? parseBarBeatKey(t.at) : null
-    const slot =
-      at !== null ? `${t.from}->${t.to}@${t.at}` : `${t.from}->${t.to}`
-  if (seenPairSlots.has(slot)) continue
+    const slot = at !== null ? `${t.from}->${t.to}@${t.at}` : `${t.from}->${t.to}`
+    if (seenPairSlots.has(slot)) continue
     seenPairSlots.add(slot)
     const row: InterludeAssignment = {
       id: newAssignmentId(),

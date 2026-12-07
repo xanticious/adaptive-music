@@ -10,12 +10,7 @@ export function chordGroupAt(
 ): Note[] {
   const group: Note[] = []
   for (const n of tier.notes) {
-    if (
-      n.role === role &&
-      n.bar === at.bar &&
-      n.beat === at.beat &&
-      n.sixteenth === at.sixteenth
-    ) {
+    if (n.role === role && n.bar === at.bar && n.beat === at.beat && n.sixteenth === at.sixteenth) {
       group.push(n)
     }
   }

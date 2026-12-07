@@ -10,9 +10,7 @@ describe('interludeSlotTaken', () => {
 
   it('treats beat-specific slots separately', () => {
     const rows = [{ fromTier: 1, toTier: 2, at: { bar: 4, beat: 1 } }]
-    expect(interludeSlotTaken(rows, { fromTier: 1, toTier: 2, at: { bar: 4, beat: 1 } })).toBe(
-      true
-    )
+    expect(interludeSlotTaken(rows, { fromTier: 1, toTier: 2, at: { bar: 4, beat: 1 } })).toBe(true)
     expect(interludeSlotTaken(rows, { fromTier: 1, toTier: 2 })).toBe(false)
   })
 })

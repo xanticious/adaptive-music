@@ -1,7 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './style.css'
-import { PlayerHost } from './player/PlayerHost'
+import { AppRoot } from './AppRoot'
 
 const root = document.querySelector<HTMLDivElement>('#app')
 if (!root) {
@@ -10,6 +9,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <PlayerHost />
+    <AppRoot />
   </StrictMode>
 )

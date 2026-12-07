@@ -17,7 +17,10 @@ const builtinModules = import.meta.glob('../songs/*.json', {
 
 function loadBuiltinSongs(): SongEntry[] {
   return Object.entries(builtinModules).map(([path, json]) => {
-    const file = path.split('/').pop()!.replace(/\.json$/i, '')
+    const file = path
+      .split('/')
+      .pop()!
+      .replace(/\.json$/i, '')
     return songFromJson(`builtin:${file}`, json, 'builtin')
   })
 }
@@ -42,7 +45,11 @@ export function addFileSong(entry: SongEntry): void {
   customSongs = [...customSongs.filter((s) => s.id !== entry.id), entry]
 }
 
-export function songFromJson(id: SongId, raw: SongFileJson, source: 'builtin' | 'data' | 'file'): SongEntry {
+export function songFromJson(
+  id: SongId,
+  raw: SongFileJson,
+  source: 'builtin' | 'data' | 'file'
+): SongEntry {
   const compiled = compileSong(raw)
   return {
     id,
@@ -55,14 +62,16 @@ export function songFromJson(id: SongId, raw: SongFileJson, source: 'builtin' | 
 
 export type { SongFileJson }
 
-/** Load `data/songs/*.json` when present (gitignored on your machine). */
 export async function discoverDataSongs(): Promise<SongEntry[]> {
-  const modules = import.meta.glob('../../data/songs/*.json', { eager: true, import: 'default' }) as Record<
-    string,
-    SongFileJson
-  >
+  const modules = import.meta.glob('../../data/songs/*.json', {
+    eager: true,
+    import: 'default',
+  }) as Record<string, SongFileJson>
   return Object.entries(modules).map(([path, json]) => {
-    const file = path.split('/').pop()!.replace(/\.json$/i, '')
+    const file = path
+      .split('/')
+      .pop()!
+      .replace(/\.json$/i, '')
     return songFromJson(`data:${file}`, json, 'data')
   })
 }
