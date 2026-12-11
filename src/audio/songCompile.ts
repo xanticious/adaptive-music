@@ -1,4 +1,5 @@
-import type { InstrumentRole, ScheduledNote } from './patterns'
+import { soundfontInstrumentName } from './instrumentNames'
+import type { ScoreVoice, ScheduledNote } from './patterns'
 import {
   chordSemitonesForKey,
   degreeToMidi,
@@ -26,7 +27,7 @@ export interface CompiledTier {
   pattern: ScheduledNote[]
   items: { id: string; label: string }[]
   mix: Partial<Record<MixInstrument, number>>
-  roles: Set<InstrumentRole>
+  roles: Set<ScoreVoice>
 }
 
 export interface CompiledInterlude {
@@ -97,14 +98,11 @@ function compileNotes(
   return list.map((n) => compileNote(n, key, barTicks, loopTicks))
 }
 
-function tierItems(
-  tier: SongTierJson,
-  roles: Set<InstrumentRole>
-): { id: string; label: string }[] {
+function tierItems(tier: SongTierJson, roles: Set<ScoreVoice>): { id: string; label: string }[] {
   if (tier.items?.length) {
     return tier.items.map((label, i) => ({ id: `item-${i}`, label }))
   }
-  return [...roles].map((role) => ({ id: role, label: role.replace(/_/g, ' ') }))
+  return [...roles].map((role) => ({ id: role, label: soundfontInstrumentName(role) }))
 }
 
 function defaultInterlude(): InterludeJson {

@@ -1,4 +1,5 @@
-import { INSTRUMENT_ROLES, type InstrumentRole } from '../audio/patterns'
+import { INSTRUMENT_ROLES, type InstrumentRole, type ScoreVoice } from '../audio/patterns'
+import { isScoreVoice } from '../audio/instrumentNames'
 import { isDiatonicInKey } from './pitchStep'
 import type { Note } from './types'
 
@@ -18,17 +19,20 @@ export function clefForNotes(notes: readonly Note[]): StaffClef {
   return medianMidi(notes) < 60 ? 'bass' : 'treble'
 }
 
-export function rolesForPreview(notes: readonly Note[]): InstrumentRole[] {
-  const withNotes = new Set<InstrumentRole>()
+export function rolesForPreview(notes: readonly Note[]): ScoreVoice[] {
+  const withNotes = new Set<ScoreVoice>()
   for (const n of notes) {
-    withNotes.add(n.role)
+    if (isScoreVoice(n.role)) withNotes.add(n.role)
   }
-  const ordered: InstrumentRole[] = []
+  const ordered: ScoreVoice[] = []
   for (const role of PREVIEW_ROLE_PRIORITY) {
     if (withNotes.has(role)) ordered.push(role)
   }
   for (const role of INSTRUMENT_ROLES) {
     if (withNotes.has(role) && !ordered.includes(role)) ordered.push(role)
+  }
+  for (const role of withNotes) {
+    if (!ordered.includes(role)) ordered.push(role)
   }
   return ordered
 }

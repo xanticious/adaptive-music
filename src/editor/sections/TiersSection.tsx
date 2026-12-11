@@ -1,4 +1,6 @@
-import { INSTRUMENT_ROLES, type InstrumentRole } from '../../audio/patterns'
+import { scoreVoicesForAdd, soundfontInstrumentName } from '../../audio/instrumentNames'
+import type { ScoreVoice } from '../../audio/patterns'
+import { tierEditingRoles } from '../../model/documentQueries'
 import type { MixInstrument } from '../../model/types'
 import type { AppMachineEvent } from '../../machines/appMachine'
 import { navigateTo } from '../../machines/appMachine'
@@ -21,18 +23,6 @@ type TiersSectionProps = {
   songEntryId: string
 }
 
-function rolesOnTier(document: SongDocument, tierIndex: number): InstrumentRole[] {
-  const tier = document.tiers[tierIndex]
-  if (!tier) return []
-  const set = new Set<InstrumentRole>()
-  for (const role of INSTRUMENT_ROLES) {
-    if (tier.mix[role] !== undefined || tier.notes.some((n) => n.role === role)) {
-      set.add(role)
-    }
-  }
-  return [...set]
-}
-
 export function TiersSection({
   document,
   selectedTierIndex,
@@ -46,7 +36,7 @@ export function TiersSection({
   const tierIndex = Math.min(selectedTierIndex, document.tiers.length - 1)
   const tier = document.tiers[tierIndex]!
   const tierNumber = tierIndex + 1
-  const roles = rolesOnTier(document, tierIndex)
+  const roles = tierEditingRoles(document, tierIndex)
 
   return (
     <section className="editor-section">
@@ -125,29 +115,29 @@ export function TiersSection({
         />
       </label>
       <div className="editor-subsection">
-        <h3>Roles and mix</h3>
+        <h3>Instruments and Mix</h3>
         <div className="editor-row">
           <select
-            id="tier-add-role"
+            id="tier-add-instrument"
             defaultValue=""
             onChange={(e) => {
-              const role = e.target.value as InstrumentRole
+              const role = e.target.value as ScoreVoice
               if (!role) return
               documentSend({ type: 'edit', input: { type: 'addRoleToTier', tierIndex, role } })
               e.target.value = ''
             }}
           >
-            <option value="">Add role…</option>
-            {INSTRUMENT_ROLES.map((role) => (
+            <option value="">Add Instruments</option>
+            {scoreVoicesForAdd().map((role) => (
               <option key={role} value={role}>
-                {role}
+                {soundfontInstrumentName(role)}
               </option>
             ))}
           </select>
         </div>
         {roles.map((role) => (
           <label key={role} className="editor-mix-row">
-            <span>{role}</span>
+            <span>{soundfontInstrumentName(role)}</span>
             <input
               type="range"
               min={0}

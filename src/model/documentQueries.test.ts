@@ -7,8 +7,10 @@ import {
   endingClipUsageCount,
   interludeClipUsageCount,
   loopLengthChangeNeedsConfirm,
+  partEditingRoles,
   partExists,
   partLabel,
+  tierEditingRoles,
 } from './documentQueries'
 
 describe('documentQueries', () => {
@@ -21,6 +23,32 @@ describe('documentQueries', () => {
       tiers: [{ notes: [{ bar: 1, beat: 1, role: 'melody', midi: 60, duration: 1 }] }],
     })
     expect(documentHasAnyNotes(doc)).toBe(true)
+  })
+
+  it('lists tier roles from mix and notes only', () => {
+    const doc = importSong({
+      name: 'T',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [
+        {
+          mix: { melody: 0.5, bass: 0.4 },
+          notes: [{ bar: 1, beat: 1, role: 'harmony', midi: 60, duration: 1 }],
+        },
+      ],
+    })
+    expect(tierEditingRoles(doc, 0)).toEqual(['bass', 'melody', 'harmony'])
+    expect(partEditingRoles(doc, 'tier:1')).toEqual(['bass', 'melody', 'harmony'])
+    const emptyClipDoc = importSong({
+      name: 'T',
+      key: 'C Major',
+      timeSignature: '4/4',
+      loopLengthBars: 4,
+      tiers: [{ notes: [] }],
+      interludes: { fill: { lengthBeats: 1, notes: [] } },
+    })
+    expect(partEditingRoles(emptyClipDoc, 'interlude:fill')).toEqual([])
   })
 
   it('counts clip usage and resolves part labels', () => {

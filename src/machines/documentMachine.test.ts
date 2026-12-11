@@ -12,6 +12,14 @@ const minimalRaw = {
 }
 
 describe('documentMachine', () => {
+  it('queues navigation while no document is open', () => {
+    const actor = createActor(documentMachine)
+    actor.start()
+    expect(actor.getSnapshot().value).toBe('empty')
+    actor.send({ type: 'request.navigate', route: { page: 'landing' } })
+    expect(actor.getSnapshot().context.pendingNavigateRoute).toEqual({ page: 'landing' })
+  })
+
   it('opens a document and marks edits dirty', () => {
     const actor = createActor(documentMachine)
     actor.start()

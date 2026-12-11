@@ -2,3 +2,4 @@ src/model/lookup.ts
 src/model/assignments.ts
 src/model/metadata.ts
 src/model/notes.ts
+src/model/abc.ts

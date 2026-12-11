@@ -1,11 +1,11 @@
-import type { InstrumentRole } from '../audio/patterns'
+import type { ScoreVoice } from '../audio/patterns'
 import { notesOverlap, notesShareStart } from './notes'
 import { noteStartTick, tierContainerTicks } from './timing'
 import type { EditResult, Note, SongDocument, Tier } from './types'
 
 export function chordGroupAt(
   tier: Tier,
-  role: InstrumentRole,
+  role: ScoreVoice,
   at: { bar: number; beat: number; sixteenth: number }
 ): Note[] {
   const group: Note[] = []

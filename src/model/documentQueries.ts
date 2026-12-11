@@ -1,3 +1,6 @@
+import { isScoreVoice, soundfontInstrumentName } from '../audio/instrumentNames'
+import type { ScoreVoice } from '../audio/patterns'
+import { readPartNotes, parsePartRef } from './partResolve'
 import { clipContainerTicks, noteStartTick, tierContainerTicks } from './timing'
 import type { ClipId, SongDocument } from './types'
 
@@ -65,6 +68,44 @@ export function partLabel(doc: SongDocument, partId: string): string | null {
 
 export function partExists(doc: SongDocument, partId: string): boolean {
   return partLabel(doc, partId) !== null
+}
+
+export function tierEditingRoles(doc: SongDocument, tierIndex: number): ScoreVoice[] {
+  const tier = doc.tiers[tierIndex]
+  if (!tier) return []
+  const active = new Set<ScoreVoice>()
+  for (const key of Object.keys(tier.mix)) {
+    if (isScoreVoice(key)) active.add(key)
+  }
+  for (const note of tier.notes) {
+    if (isScoreVoice(note.role)) active.add(note.role)
+  }
+  return [...active].sort((a, b) =>
+    soundfontInstrumentName(a).localeCompare(soundfontInstrumentName(b), undefined, {
+      sensitivity: 'base',
+    })
+  )
+}
+
+export function partEditingRoles(doc: SongDocument, partId: string): ScoreVoice[] {
+  if (partId.startsWith('tier:')) {
+    const tierNumber = Number(partId.slice('tier:'.length))
+    if (!Number.isInteger(tierNumber) || tierNumber < 1) return []
+    return tierEditingRoles(doc, tierNumber - 1)
+  }
+  const ref = parsePartRef(partId)
+  if (!ref) return []
+  const notes = readPartNotes(doc, ref)
+  if (!notes) return []
+  const active = new Set<ScoreVoice>()
+  for (const note of notes) {
+    if (isScoreVoice(note.role)) active.add(note.role)
+  }
+  return [...active].sort((a, b) =>
+    soundfontInstrumentName(a).localeCompare(soundfontInstrumentName(b), undefined, {
+      sensitivity: 'base',
+    })
+  )
 }
 
 export function endingAssignmentPlayLabel(doc: SongDocument, assignmentId: string): string | null {

@@ -1,3 +1,4 @@
+import { soundfontInstrumentName } from '../../audio/instrumentNames'
 import { readPartNotes, parsePartRef } from '../../model/partResolve'
 import { rolesForPreview } from '../../model/staffDisplay'
 import type { SongDocument } from '../../model/types'
@@ -21,7 +22,7 @@ export function Preview({ document, partId }: PreviewProps) {
     <div className="staff-preview">
       {roles.map((role) => (
         <section key={role} className="staff-preview-block">
-          <h3 className="staff-preview-role">{role}</h3>
+          <h3 className="staff-preview-role">{soundfontInstrumentName(role)}</h3>
           <Staff
             document={document}
             partId={partId}

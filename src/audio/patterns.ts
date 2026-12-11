@@ -1,3 +1,5 @@
+export type GmProgramVoice = `gm${number}`
+
 export type InstrumentRole =
   | 'melody'
   | 'kick'
@@ -31,9 +33,11 @@ export const INSTRUMENT_ROLES: InstrumentRole[] = [
   'sax',
 ]
 
+export type ScoreVoice = InstrumentRole | GmProgramVoice
+
 export interface ScheduledNote {
   tick: number
-  role: InstrumentRole
+  role: ScoreVoice
   degree?: number
   octaveOffset?: number
   absoluteMidi?: number

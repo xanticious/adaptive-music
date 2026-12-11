@@ -5,6 +5,7 @@ import {
   documentActor,
   libraryActor,
   notesEditorActor,
+  qwertyPianoActor,
   sendNotesEditor,
   songEditorActor,
   transportActor,
@@ -21,6 +22,7 @@ import { Landing } from './editor/Landing'
 import { NotesEditor } from './editor/NotesEditor'
 import { SongEditor } from './editor/SongEditor'
 import { PlayerHost } from './player/PlayerHost'
+import { QwertyPianoPage } from './editor/QwertyPianoPage'
 import './editor/editor.css'
 
 export function AppRoot() {
@@ -49,6 +51,7 @@ export function AppRoot() {
   const libraryEntries = useSelector(libraryActor, (s) => s.context.entries)
   const songEditorContext = useSelector(songEditorActor, (s) => s.context)
   const notesEditorContext = useSelector(notesEditorActor, (s) => s.context)
+  const qwertyPianoContext = useSelector(qwertyPianoActor, (s) => s.context)
   const transportSnapshot = useSelector(transportActor, (s) => s.context.snapshot)
   const document = documentContext.document
 
@@ -92,7 +95,7 @@ export function AppRoot() {
   }, [document])
 
   useEffect(() => {
-    if (route.page === 'notes') {
+    if (route.page === 'notes' || route.page === 'qwertyPiano') {
       sendTransport({ type: 'song.stop' })
     }
   }, [route.page])
@@ -114,6 +117,14 @@ export function AppRoot() {
       return <Landing send={appSend} />
     case 'player':
       return <PlayerHost send={appSend} />
+    case 'qwertyPiano':
+      return (
+        <QwertyPianoPage
+          context={qwertyPianoContext}
+          send={qwertyPianoActor.send.bind(qwertyPianoActor)}
+          appSend={appSend}
+        />
+      )
     case 'editor':
       return (
         <SongEditor

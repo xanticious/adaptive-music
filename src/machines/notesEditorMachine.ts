@@ -1,5 +1,10 @@
 import { assign, setup } from 'xstate'
-import type { InstrumentRole } from '../audio/patterns'
+import type { ScoreVoice } from '../audio/patterns'
+import type { LeadSheetColumnWidth } from '../model/leadSheet'
+import type { AbcParseError } from '../model/abc'
+import type { LeadSheetChordDraft } from '../model/leadSheetChordEdit'
+import type { BrainstormTape, PianoMode } from '../model/tape'
+import { emptyBrainstormTape, PIANO_OCTAVE_BASE_DEFAULT } from '../model/tape'
 export type GridPosition = { bar: number; beat: number; sixteenth: number }
 
 export type PianoDragState = {
@@ -18,9 +23,14 @@ export type StaffDragState = {
   pointerMidi: number
 }
 
+export type LeadSheetClipboard = {
+  duration: number
+  midis: number[]
+}
+
 export type NotesEditorMachineEvent =
   | { type: 'openPart'; partId: string }
-  | { type: 'selectRole'; role: InstrumentRole }
+  | { type: 'selectRole'; role: ScoreVoice }
   | { type: 'selectNote'; key: string; shift: boolean }
   | { type: 'clearSelection' }
   | { type: 'setCursor'; cursor: GridPosition }
@@ -39,11 +49,28 @@ export type NotesEditorMachineEvent =
   | { type: 'staffDrag.start'; noteKey: string; originTick: number; originMidi: number }
   | { type: 'staffDrag.update'; pointerTick: number; pointerMidi: number }
   | { type: 'staffDrag.clear' }
+  | { type: 'setLeadSheetColumnWidth'; width: LeadSheetColumnWidth }
+  | { type: 'selectLeadSheetCell'; startTick: number | null }
+  | { type: 'setLeadSheetClipboard'; clipboard: LeadSheetClipboard | null }
+  | { type: 'openLeadSheetModal'; draft: LeadSheetChordDraft }
+  | { type: 'closeLeadSheetModal' }
+  | { type: 'setLeadSheetModal'; draft: LeadSheetChordDraft }
   | { type: 'document.replaced' }
+  | { type: 'setAbcVoicesText'; text: string }
+  | { type: 'abcSyncFromDocument'; text: string }
+  | { type: 'setAbcParseError'; error: AbcParseError | null }
+  | { type: 'setAbcHeaderStale'; stale: boolean }
+  | { type: 'setPianoMode'; mode: PianoMode }
+  | { type: 'setPianoOctaveBase'; base: number }
+  | { type: 'pianoOctaveDown' }
+  | { type: 'pianoOctaveUp' }
+  | { type: 'brainstormTape.clear' }
+  | { type: 'brainstormTape.set'; tape: BrainstormTape }
+  | { type: 'brainstormTape.setFull'; full: boolean }
 
 export type NotesEditorMachineContext = {
   partId: string
-  role: InstrumentRole
+  role: ScoreVoice
   selectedKeys: string[]
   cursor: GridPosition
   toolbarDuration: number
@@ -56,6 +83,18 @@ export type NotesEditorMachineContext = {
   view: NotesEditorView
   preview: boolean
   staffDrag: StaffDragState | null
+  leadSheetColumnWidth: LeadSheetColumnWidth
+  leadSheetSelectedCell: number | null
+  leadSheetClipboard: LeadSheetClipboard | null
+  leadSheetModal: LeadSheetChordDraft | null
+  abcVoicesText: string
+  abcDirty: boolean
+  abcParseError: AbcParseError | null
+  abcHeaderStale: boolean
+  pianoMode: PianoMode
+  pianoOctaveBase: number
+  brainstormTape: BrainstormTape
+  brainstormTapeFull: boolean
 }
 
 const defaultCursor: GridPosition = { bar: 1, beat: 1, sixteenth: 0 }
@@ -76,6 +115,16 @@ function resetForPart(partId: string): Partial<NotesEditorMachineContext> {
     view: 'pianoRoll',
     preview: false,
     staffDrag: null,
+    leadSheetColumnWidth: 4,
+    leadSheetSelectedCell: null,
+    leadSheetClipboard: null,
+    leadSheetModal: null,
+    abcVoicesText: '',
+    abcDirty: false,
+    abcParseError: null,
+    abcHeaderStale: false,
+    brainstormTape: emptyBrainstormTape(),
+    brainstormTapeFull: false,
   }
 }
 
@@ -156,7 +205,16 @@ export const notesEditorMachine = setup({
     clearPianoDrag: assign({ pianoDrag: null }),
     assignView: assign(({ event }) => {
       if (event.type !== 'setView') return {}
-      return { view: event.view, preview: false }
+      const next = {
+        view: event.view,
+        preview: false,
+        leadSheetSelectedCell: null,
+        leadSheetModal: null,
+      }
+      if (event.view !== 'abc') {
+        return { ...next, abcParseError: null, abcHeaderStale: false }
+      }
+      return next
     }),
     assignPreview: assign(({ event }) => {
       if (event.type !== 'setPreview') return {}
@@ -185,6 +243,82 @@ export const notesEditorMachine = setup({
       }
     }),
     clearStaffDrag: assign({ staffDrag: null }),
+    assignLeadSheetColumnWidth: assign(({ event }) => {
+      if (event.type !== 'setLeadSheetColumnWidth') return {}
+      return {
+        leadSheetColumnWidth: event.width,
+        leadSheetSelectedCell: null,
+        leadSheetModal: null,
+      }
+    }),
+    assignLeadSheetCell: assign(({ event }) => {
+      if (event.type !== 'selectLeadSheetCell') return {}
+      return { leadSheetSelectedCell: event.startTick }
+    }),
+    assignLeadSheetClipboard: assign(({ event }) => {
+      if (event.type !== 'setLeadSheetClipboard') return {}
+      return { leadSheetClipboard: event.clipboard }
+    }),
+    openLeadSheetModal: assign(({ event }) => {
+      if (event.type !== 'openLeadSheetModal') return {}
+      return {
+        leadSheetModal: event.draft,
+        leadSheetSelectedCell: event.draft.cellStartTick,
+      }
+    }),
+    closeLeadSheetModal: assign({ leadSheetModal: null }),
+    setLeadSheetModal: assign(({ event }) => {
+      if (event.type !== 'setLeadSheetModal') return {}
+      return { leadSheetModal: event.draft }
+    }),
+    setAbcVoicesText: assign(({ event }) => {
+      if (event.type !== 'setAbcVoicesText') return {}
+      return { abcVoicesText: event.text, abcDirty: true, abcParseError: null }
+    }),
+    abcSyncFromDocument: assign(({ event }) => {
+      if (event.type !== 'abcSyncFromDocument') return {}
+      return {
+        abcVoicesText: event.text,
+        abcDirty: false,
+        abcParseError: null,
+        abcHeaderStale: false,
+      }
+    }),
+    setAbcParseError: assign(({ event }) => {
+      if (event.type !== 'setAbcParseError') return {}
+      return { abcParseError: event.error }
+    }),
+    setAbcHeaderStale: assign(({ event }) => {
+      if (event.type !== 'setAbcHeaderStale') return {}
+      return { abcHeaderStale: event.stale }
+    }),
+    setPianoMode: assign(({ event }) => {
+      if (event.type !== 'setPianoMode') return {}
+      return { pianoMode: event.mode, statusMessage: null }
+    }),
+    setPianoOctaveBase: assign(({ event }) => {
+      if (event.type !== 'setPianoOctaveBase') return {}
+      return { pianoOctaveBase: event.base }
+    }),
+    pianoOctaveDown: assign(({ context }) => ({
+      pianoOctaveBase: Math.max(0, context.pianoOctaveBase - 12),
+    })),
+    pianoOctaveUp: assign(({ context }) => ({
+      pianoOctaveBase: Math.min(127 - 16, context.pianoOctaveBase + 12),
+    })),
+    clearBrainstormTape: assign({
+      brainstormTape: emptyBrainstormTape(),
+      brainstormTapeFull: false,
+      statusMessage: null,
+    }),
+    setBrainstormTape: assign(({ event }) => {
+      if (event.type !== 'brainstormTape.set') return {}
+      return { brainstormTape: event.tape }
+    }),
+    setBrainstormTapeFull: assign(({ event }) => {
+      if (event.type !== 'brainstormTape.setFull') return {}
+      return { brainstormTapeFull: event.full }
+    }),
   },
 }).createMachine({
   id: 'notesEditor',
@@ -203,6 +337,18 @@ export const notesEditorMachine = setup({
     view: 'pianoRoll',
     preview: false,
     staffDrag: null,
+    leadSheetColumnWidth: 4,
+    leadSheetSelectedCell: null,
+    leadSheetClipboard: null,
+    leadSheetModal: null,
+    abcVoicesText: '',
+    abcDirty: false,
+    abcParseError: null,
+    abcHeaderStale: false,
+    pianoMode: 'insert',
+    pianoOctaveBase: PIANO_OCTAVE_BASE_DEFAULT,
+    brainstormTape: emptyBrainstormTape(),
+    brainstormTapeFull: false,
   }),
   on: {
     openPart: { actions: 'assignOpenPart' },
@@ -226,5 +372,22 @@ export const notesEditorMachine = setup({
     'staffDrag.start': { actions: 'startStaffDrag' },
     'staffDrag.update': { actions: 'updateStaffDrag' },
     'staffDrag.clear': { actions: 'clearStaffDrag' },
+    setLeadSheetColumnWidth: { actions: 'assignLeadSheetColumnWidth' },
+    selectLeadSheetCell: { actions: 'assignLeadSheetCell' },
+    setLeadSheetClipboard: { actions: 'assignLeadSheetClipboard' },
+    openLeadSheetModal: { actions: 'openLeadSheetModal' },
+    closeLeadSheetModal: { actions: 'closeLeadSheetModal' },
+    setLeadSheetModal: { actions: 'setLeadSheetModal' },
+    setAbcVoicesText: { actions: 'setAbcVoicesText' },
+    abcSyncFromDocument: { actions: 'abcSyncFromDocument' },
+    setAbcParseError: { actions: 'setAbcParseError' },
+    setAbcHeaderStale: { actions: 'setAbcHeaderStale' },
+    setPianoMode: { actions: 'setPianoMode' },
+    setPianoOctaveBase: { actions: 'setPianoOctaveBase' },
+    pianoOctaveDown: { actions: 'pianoOctaveDown' },
+    pianoOctaveUp: { actions: 'pianoOctaveUp' },
+    'brainstormTape.clear': { actions: 'clearBrainstormTape' },
+    'brainstormTape.set': { actions: 'setBrainstormTape' },
+    'brainstormTape.setFull': { actions: 'setBrainstormTapeFull' },
   },
 })

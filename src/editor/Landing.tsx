@@ -9,6 +9,7 @@ type LandingProps = {
 export function Landing({ send }: LandingProps) {
   const playerHref = routeToPathname({ page: 'player' })
   const editorHref = routeToPathname({ page: 'editor' })
+  const pianoHref = routeToPathname({ page: 'qwertyPiano' })
 
   return (
     <div className="editor-shell landing">
@@ -47,6 +48,21 @@ export function Landing({ send }: LandingProps) {
           <p>
             Import or create JSON scores, edit tiers, interludes, and endings, then download a file
             the player can load.
+          </p>
+        </a>
+
+        <a
+          className="landing-card"
+          href={pianoHref}
+          onClick={(e) => {
+            e.preventDefault()
+            navigateTo(send, { page: 'qwertyPiano' })
+          }}
+        >
+          <h2>QWERTY Piano</h2>
+          <p>
+            Play a soundfont keyboard from your computer keys with tempo, meter, and rhythmic
+            quantization.
           </p>
         </a>
       </nav>

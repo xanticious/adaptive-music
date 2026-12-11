@@ -3,7 +3,7 @@ import type { SfxId, SongId } from './types'
 import { DEFAULT_TEMPO, MAX_TEMPO, MIN_TIER, MIN_TEMPO } from './types'
 import type { SongFileJson } from './songSchema'
 import { endingAuditionSeekAt, type EndingAuditionSeek } from '../model/endingAudition'
-import type { InstrumentRole, ScheduledNote } from './patterns'
+import type { InstrumentRole, ScheduledNote, ScoreVoice } from './patterns'
 import { TICKS_PER_BEAT } from './songTiming'
 import { resolveEnding, resolveNoteMidi, resolveTransitionInterlude } from './songCompile'
 import { midiToNoteName } from './scales'
@@ -20,6 +20,7 @@ import {
 } from './tierMix'
 import { getSongById, listSongs, songFromJson, type SongEntry } from './songs'
 import { SoundfontEngine } from './soundfontEngine'
+import { ensureNativeToneAudio, unlockAudioFromUserGesture } from './toneAudioContext'
 import { parseScenario, stepHasTiming, stepToTick } from './scenario'
 import { barBeatToTick, tickToBarBeat } from './songTiming'
 
@@ -205,7 +206,7 @@ export class AdaptiveEngine {
     })
   }
 
-  private mixGain(tier: number, role: InstrumentRole, noteGain = 0.5): number {
+  private mixGain(tier: number, role: ScoreVoice, noteGain = 0.5): number {
     const vol = volumeFor(this.state.tierVolumes, tier, role as MixInstrument)
     return (noteGain ?? 0.5) * vol
   }
@@ -238,24 +239,47 @@ export class AdaptiveEngine {
   }
 
   private audioInitialized = false
+  private audioInitPromise: Promise<void> | null = null
 
-  async init(): Promise<void> {
+  get isAudioInitialized(): boolean {
+    return this.audioInitialized
+  }
+
+  beginAudioFromUserGesture(): Promise<void> {
+    if (this.audioInitialized) return Promise.resolve()
+    if (this.audioInitPromise) return this.audioInitPromise
+    unlockAudioFromUserGesture()
+    this.audioInitPromise = this.finishAudioInit().catch((err: unknown) => {
+      this.audioInitPromise = null
+      throw err
+    })
+    return this.audioInitPromise
+  }
+
+  private async finishAudioInit(): Promise<void> {
     if (this.audioInitialized) return
-    Tone.getContext()
-    await Tone.start()
-    await Tone.getContext().resume()
+    await ensureNativeToneAudio()
 
     this.fallback = this.createFallback()
     Tone.getTransport().bpm.value = this.state.tempo
 
+    await this.ensureSoundfontReady()
+
+    this.audioInitialized = true
+    this.notify()
+  }
+
+  private async ensureSoundfontReady(): Promise<void> {
+    if (this.soundfont.isReady || !this.fallback) return
     try {
       await this.soundfont.init(this.fallback.masterGain)
     } catch (err) {
       console.warn('Soundfont engine unavailable, using synth fallback:', err)
     }
+  }
 
-    this.audioInitialized = true
-    this.notify()
+  async init(): Promise<void> {
+    return this.beginAudioFromUserGesture()
   }
 
   async start(): Promise<void> {
@@ -819,6 +843,11 @@ export class AdaptiveEngine {
         this.fallback.tutti.triggerAttackRelease(notes, dur, time)
         break
       }
+      default: {
+        this.fallback.melody.volume.rampTo(db, 0.01, time)
+        this.fallback.melody.triggerAttackRelease(freq, dur, time)
+        break
+      }
     }
   }
 
@@ -1016,5 +1045,156 @@ export class AdaptiveEngine {
       for (const run of afterStart) run()
     })
     this.notify()
+  }
+
+  playheadTick(): number {
+    return this.loopPosition % this.loopTicks()
+  }
+
+  isPlaybackRunning(): boolean {
+    return this.state.playing
+  }
+
+  previewPianoNote(role: ScoreVoice, midi: number): void {
+    this.previewPianoNoteForDuration(role, midi, 4 * this.sixteenthSeconds())
+  }
+
+  previewPianoNoteForDuration(
+    role: ScoreVoice,
+    midi: number,
+    durationSec: number,
+    time?: number
+  ): void {
+    this.previewPianoChordAt(role, [midi], durationSec, time)
+  }
+
+  previewPianoChordAt(role: ScoreVoice, midis: number[], durationSec: number, time?: number): void {
+    const unique = [...new Set(midis)]
+    if (unique.length === 0 || durationSec <= 0) return
+    const when = time ?? Tone.now()
+    const play = () => {
+      const tier = this.playbackMode === 'partAudition' ? this.partAuditionTier : this.state.tier
+      const linear = this.mixGain(tier, role, 0.75)
+      if (this.soundfont.isReady) {
+        for (const midi of unique) {
+          this.soundfont.playRole(
+            role,
+            midi,
+            durationSec,
+            linear,
+            when,
+            this.activeSong.compiled.chordSemitones,
+            undefined
+          )
+        }
+        return
+      }
+      this.triggerFallbackChord(role, unique, durationSec, linear, when)
+    }
+    if (this.audioInitialized) {
+      play()
+      return
+    }
+    void this.beginAudioFromUserGesture().then(play)
+  }
+
+  previewPianoNotesStart(role: ScoreVoice, midis: number[], time?: number): void {
+    const unique = [...new Set(midis)]
+    if (unique.length === 0) return
+    const when = time ?? Tone.now()
+    const run = async () => {
+      await this.ensureSoundfontReady()
+      const tier = this.playbackMode === 'partAudition' ? this.partAuditionTier : this.state.tier
+      const linear = this.mixGain(tier, role, 0.75)
+      if (this.soundfont.isReady) {
+        for (let i = 0; i < unique.length; i++) {
+          const midi = unique[i]!
+          this.soundfont.startRoleNote(role, midi, linear, when + i * 0.00005)
+        }
+        return
+      }
+      this.triggerFallbackQwertyStart(unique, linear, when)
+    }
+    if (this.audioInitialized) {
+      void run()
+      return
+    }
+    void this.beginAudioFromUserGesture().then(() => run())
+  }
+
+  previewPianoNoteRelease(role: ScoreVoice, midi: number, time?: number): void {
+    const when = time ?? Tone.now()
+    const run = async () => {
+      await this.ensureSoundfontReady()
+      if (this.soundfont.isReady) {
+        this.soundfont.stopRoleNote(role, midi, when)
+        return
+      }
+      this.triggerFallbackQwertyRelease(midi, when)
+    }
+    if (this.audioInitialized) {
+      void run()
+      return
+    }
+    void this.beginAudioFromUserGesture().then(() => run())
+  }
+
+  private triggerFallbackChord(
+    role: ScoreVoice,
+    midis: number[],
+    dur: number,
+    linear: number,
+    time: number
+  ): void {
+    if (!this.fallback) return
+    if (midis.length === 1) {
+      const note: ScheduledNote = {
+        tick: 0,
+        role,
+        absoluteMidi: midis[0]!,
+        duration: 1,
+        gain: 0.75,
+      }
+      this.triggerFallback(note, midis[0]!, dur, linear, time)
+      return
+    }
+    const db = (BASE_DB[role] ?? -12) + Tone.gainToDb(linear)
+    const names = midis.map((m) => midiToNoteName(m))
+    switch (role) {
+      case 'melody':
+      case 'synth_lead':
+      case 'woodwinds':
+      case 'sax':
+      case 'harmony':
+      case 'strings_pad':
+      case 'cello':
+      case 'horns':
+      case 'organ':
+      case 'tutti':
+        this.fallback.harmony.volume.value = db
+        this.fallback.harmony.triggerAttackRelease(names, dur, time)
+        break
+      case 'bass':
+        this.fallback.bass.volume.rampTo(db, 0.01, time)
+        this.fallback.bass.triggerAttackRelease(names[0]!, dur, time)
+        break
+      default:
+        this.fallback.harmony.volume.value = db
+        this.fallback.harmony.triggerAttackRelease(names, dur, time)
+        break
+    }
+  }
+
+  private triggerFallbackQwertyStart(midis: number[], linear: number, time: number): void {
+    if (!this.fallback || midis.length === 0) return
+    const db = (BASE_DB.melody ?? -12) + Tone.gainToDb(linear)
+    const names = midis.map((m) => midiToNoteName(m))
+    this.fallback.harmony.volume.value = db
+    this.fallback.harmony.triggerAttack(names, time)
+  }
+
+  private triggerFallbackQwertyRelease(midi: number, time: number): void {
+    if (!this.fallback) return
+    this.fallback.harmony.triggerRelease(midiToNoteName(midi), time)
   }
 }

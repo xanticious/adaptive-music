@@ -1,10 +1,10 @@
-import type { InstrumentRole } from '../audio/patterns'
+import type { ScoreVoice } from '../audio/patterns'
 
 export type ClipId = string
 
 export type PartId = `tier:${number}` | `interlude:${ClipId}` | `ending:${ClipId}`
 
-export type MixInstrument = InstrumentRole | 'pad' | 'heartbeat'
+export type MixInstrument = ScoreVoice | 'pad' | 'heartbeat'
 
 export interface BarBeat {
   bar: number
@@ -15,7 +15,7 @@ export interface Note {
   bar: number
   beat: number
   sixteenth: number
-  role: InstrumentRole
+  role: ScoreVoice
   midi: number
   duration: number
   gain?: number

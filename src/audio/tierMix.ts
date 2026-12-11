@@ -1,7 +1,7 @@
-import type { InstrumentRole } from './patterns'
+import type { ScoreVoice } from './patterns'
 import type { CompiledSong, CompiledTier } from './songCompile'
 
-export type MixInstrument = InstrumentRole | 'pad' | 'heartbeat'
+export type MixInstrument = ScoreVoice | 'pad' | 'heartbeat'
 
 export const DEFAULT_MASTER_VOLUME = 0.85
 export const DEFAULT_SFX_VOLUME = 0.33

@@ -1,7 +1,8 @@
 import { useCallback, useRef } from 'react'
 import { parseKey } from '../../audio/scales'
 import { ticksPerBar } from '../../audio/songTiming'
-import type { InstrumentRole } from '../../audio/patterns'
+import { soundfontInstrumentName } from '../../audio/instrumentNames'
+import type { ScoreVoice } from '../../audio/patterns'
 import type { NotesEditorMachineEvent, StaffDragState } from '../../machines/notesEditorMachine'
 import {
   accidentalForMidi,
@@ -28,7 +29,7 @@ const BASS_LINES = [43, 47, 50, 53, 57]
 type StaffProps = {
   document: SongDocument
   partId: string
-  role: InstrumentRole
+  role: ScoreVoice
   selectedKeys: string[]
   toolbarDuration: number
   staffDrag: StaffDragState | null
@@ -237,7 +238,7 @@ export function Staff({
           width={totalWidth}
           height={totalHeight}
           role="img"
-          aria-label={`Staff ${role}`}
+          aria-label={`Staff, ${soundfontInstrumentName(role)}`}
         >
           <text x={8} y={20} className="staff-key-label">
             {keyMeta.label}

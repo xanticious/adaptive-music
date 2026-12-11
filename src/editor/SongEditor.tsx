@@ -8,6 +8,7 @@ import { exportSong } from '../model'
 import { triggerJsonDownload } from '../machines/downloadSong'
 import type { LibraryEntry } from '../machines/libraryCatalog'
 import type { LibraryMachineEvent } from '../machines/libraryMachine'
+import { navigateTo } from '../machines/appMachine'
 import { routeToPathname, songEntryIdForRoute } from '../machines/routes'
 import type { SongEditorMachineContext } from '../machines/songEditorMachine'
 import type { SongEditorMachineEvent } from '../machines/songEditorMachine'
@@ -83,7 +84,7 @@ export function SongEditor({
           href={homeHref}
           onClick={(e) => {
             e.preventDefault()
-            documentSend({ type: 'request.navigate', route: { page: 'landing' } })
+            navigateTo(appSend, { page: 'landing' })
           }}
         >
           ← Home

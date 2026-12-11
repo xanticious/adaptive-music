@@ -4,6 +4,7 @@ export type AppRoute =
   | { page: 'landing' }
   | { page: 'player' }
   | { page: 'editor' }
+  | { page: 'qwertyPiano' }
   | { page: 'notes'; songEntryId: string; partId: string }
 
 export function viteBasePath(): string {
@@ -63,6 +64,9 @@ export function pathnameToRoute(pathname: string): AppRoute {
   if (path === '/editor') {
     return { page: 'editor' }
   }
+  if (path === '/piano' || path === '/qwerty-piano') {
+    return { page: 'qwertyPiano' }
+  }
 
   const notesTwo = /^\/editor\/notes\/([^/]+)\/([^/]+)$/.exec(path)
   if (notesTwo) {
@@ -93,6 +97,8 @@ export function routeToPathname(route: AppRoute): string {
       return `${prefix}/player`
     case 'editor':
       return `${prefix}/editor`
+    case 'qwertyPiano':
+      return `${prefix}/piano`
     case 'notes':
       return `${prefix}/editor/notes/${encodeURIComponent(route.songEntryId)}/${encodeURIComponent(route.partId)}`
   }

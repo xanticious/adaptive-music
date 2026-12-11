@@ -1,4 +1,4 @@
-import type { InstrumentRole } from './patterns'
+import type { ScoreVoice } from './patterns'
 
 export type TimeSignature = '2/2' | '2/4' | '3/4' | '4/4' | '6/8' | (string & {})
 
@@ -6,7 +6,7 @@ export interface NoteEventJson {
   bar: number
   beat?: number
   sixteenth?: number
-  role: InstrumentRole
+  role: ScoreVoice
   degree?: number
   octave?: number
   midi?: number
@@ -20,7 +20,7 @@ export interface SongTierJson {
   description?: string
   items?: readonly string[]
   notes: NoteEventJson[]
-  mix?: Partial<Record<InstrumentRole | 'pad' | 'heartbeat', number>>
+  mix?: Partial<Record<ScoreVoice | 'pad' | 'heartbeat', number>>
 }
 
 export interface InterludeJson {

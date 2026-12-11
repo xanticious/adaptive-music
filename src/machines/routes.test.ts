@@ -14,6 +14,7 @@ describe('app routes', () => {
     expect(pathnameToRoute('/')).toEqual({ page: 'landing' })
     expect(pathnameToRoute('/player')).toEqual({ page: 'player' })
     expect(pathnameToRoute('/editor')).toEqual({ page: 'editor' })
+    expect(pathnameToRoute('/piano')).toEqual({ page: 'qwertyPiano' })
   })
 
   it('maps notes paths with song entry id', () => {
@@ -38,6 +39,7 @@ describe('app routes', () => {
       { page: 'landing' as const },
       { page: 'player' as const },
       { page: 'editor' as const },
+      { page: 'qwertyPiano' as const },
       { page: 'notes' as const, songEntryId: 'builtin:ragtime', partId: 'interlude:stride' },
     ]
     for (const route of routes) {

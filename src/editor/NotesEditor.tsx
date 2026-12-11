@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react'
-import { INSTRUMENT_ROLES, type InstrumentRole } from '../audio/patterns'
+import { useEffect, useMemo, useRef } from 'react'
+import { scoreVoicesForAdd, soundfontInstrumentName } from '../audio/instrumentNames'
+import type { ScoreVoice } from '../audio/patterns'
 import type { EngineState } from '../audio/AdaptiveEngine'
 import type { AppMachineEvent } from '../machines/appMachine'
 import { navigateTo } from '../machines/appMachine'
@@ -14,9 +15,12 @@ import { routeToPathname } from '../machines/routes'
 import type { TransportMachineEvent } from '../machines/transportActor'
 import {
   chordGroupInNotes,
+  defaultRoleForLeadSheet,
   noteKey,
   notesForKeys,
   notesShareStart,
+  partEditingRoles,
+  partHasNotes,
   partLabel,
   partNotesForRole,
   partRoleHasNotes,
@@ -24,9 +28,13 @@ import {
 import type { Note, SongDocument } from '../model/types'
 import { NotesPlaybackSection } from './notes/NotesPlaybackSection'
 import { NotesToolbar } from './notes/NotesToolbar'
+import { LeadSheet } from './notes/LeadSheet'
 import { PianoRoll } from './notes/PianoRoll'
 import { Preview } from './notes/Preview'
+import { AbcEditor } from './notes/AbcEditor'
+import { PianoKeys } from './notes/PianoKeys'
 import { Staff } from './notes/Staff'
+import { buildAbcVoicesText } from '../model/abcEdit'
 import type { NotesEditorView } from '../machines/notesEditorMachine'
 
 type NotesEditorProps = {
@@ -67,6 +75,67 @@ export function NotesEditor({
     sendNotesEditor({ type: 'openPart', partId })
   }, [partId])
 
+  const isTierPart = partId.startsWith('tier:')
+  const instrumentOptions = useMemo((): ScoreVoice[] => {
+    if (!document) return []
+    if (isTierPart) return partEditingRoles(document, partId)
+    return scoreVoicesForAdd()
+  }, [document, partId, isTierPart])
+
+  useEffect(() => {
+    if (instrumentOptions.length === 0) return
+    if (!instrumentOptions.includes(role)) {
+      notesSend({ type: 'selectRole', role: instrumentOptions[0]! })
+    }
+  }, [instrumentOptions, role, notesSend])
+
+  const useInstrumentSelect = !isTierPart || instrumentOptions.length > 16
+
+  const notesViewRef = useRef(notesContext.view)
+  useEffect(() => {
+    const previousView = notesViewRef.current
+    notesViewRef.current = notesContext.view
+    if (!document || notesContext.view !== 'leadSheet' || previousView === 'leadSheet') return
+    const anyNotes = partHasNotes(document, partId)
+    const harmonyNotes = partRoleHasNotes(document, partId, 'harmony')
+    const preferred = defaultRoleForLeadSheet(anyNotes, harmonyNotes, notesContext.role)
+    if (preferred !== notesContext.role) notesSend({ type: 'selectRole', role: preferred })
+  }, [document, notesContext.view, notesContext.role, partId, notesSend])
+
+  useEffect(() => {
+    if (!document || notesContext.view !== 'abc') return
+    if (notesContext.abcDirty) return
+    const text = buildAbcVoicesText(document, partId, role) ?? ''
+    if (text === notesContext.abcVoicesText) return
+    notesSend({ type: 'abcSyncFromDocument', text })
+  }, [
+    document,
+    partId,
+    role,
+    notesContext.view,
+    notesContext.abcDirty,
+    notesContext.abcVoicesText,
+    notesSend,
+  ])
+
+  useEffect(() => {
+    if (!document || notesContext.view !== 'abc' || !notesContext.abcDirty) return
+    const result = buildAbcVoicesText(document, partId, role)
+    if (result === null) return
+    notesSend({ type: 'setAbcHeaderStale', stale: notesContext.abcParseError !== null })
+  }, [
+    document?.name,
+    document?.key,
+    document?.timeSignature,
+    notesContext.view,
+    notesContext.abcDirty,
+    notesContext.abcParseError,
+    partId,
+    role,
+    notesSend,
+    document,
+  ])
+
   useEffect(() => {
     if (!document) return
     const notes = partNotesForRole(document, partId, role)
@@ -77,9 +146,9 @@ export function NotesEditor({
   }, [document, partId, role, notesContext.selectedKeys])
 
   useEffect(() => {
-    const message = documentContext.statusError ?? null
-    if (notesContext.statusMessage === message) return
-    sendNotesEditor({ type: 'setStatus', message })
+    if (!documentContext.statusError) return
+    if (notesContext.statusMessage === documentContext.statusError) return
+    sendNotesEditor({ type: 'setStatus', message: documentContext.statusError })
   }, [documentContext.statusError, notesContext.statusMessage])
 
   useEffect(() => {
@@ -160,7 +229,7 @@ export function NotesEditor({
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
-  }, [document, documentSend, partId, selection])
+  }, [document, documentSend, notesContext, partId, role, selection])
 
   const handleSelectNote = (key: string, shift: boolean) => {
     if (!document) return
@@ -189,8 +258,8 @@ export function NotesEditor({
   const views: { id: NotesEditorView; label: string; disabled?: boolean }[] = [
     { id: 'staff', label: 'Staff' },
     { id: 'pianoRoll', label: 'Piano roll' },
-    { id: 'leadSheet', label: 'Lead sheet', disabled: true },
-    { id: 'abc', label: 'ABC', disabled: true },
+    { id: 'leadSheet', label: 'Lead sheet' },
+    { id: 'abc', label: 'ABC' },
   ]
 
   return (
@@ -234,20 +303,44 @@ export function NotesEditor({
       ) : (
         <>
           <section className="editor-section">
-            <h2>Role</h2>
-            <div className="editor-row role-picker">
-              {INSTRUMENT_ROLES.map((r: InstrumentRole) => (
-                <button
-                  key={r}
-                  type="button"
-                  className={r === role ? 'tier-chip active' : 'tier-chip'}
-                  onClick={() => notesSend({ type: 'selectRole', role: r })}
+            <h2>Instrument</h2>
+            {isTierPart && instrumentOptions.length === 0 ? (
+              <p className="staff-hint">
+                No instruments on this tier yet. Add instruments under Instruments and Mix in the
+                song editor, then return here to edit each voice.
+              </p>
+            ) : useInstrumentSelect ? (
+              <label className="editor-field">
+                <span>Soundfont instrument</span>
+                <select
+                  value={role}
+                  onChange={(e) =>
+                    notesSend({ type: 'selectRole', role: e.target.value as ScoreVoice })
+                  }
                 >
-                  {partRoleHasNotes(document, partId, r) ? '● ' : ''}
-                  {r}
-                </button>
-              ))}
-            </div>
+                  {instrumentOptions.map((r) => (
+                    <option key={r} value={r}>
+                      {partRoleHasNotes(document, partId, r) ? '● ' : ''}
+                      {soundfontInstrumentName(r)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="editor-row role-picker">
+                {instrumentOptions.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={r === role ? 'tier-chip active' : 'tier-chip'}
+                    onClick={() => notesSend({ type: 'selectRole', role: r })}
+                  >
+                    {partRoleHasNotes(document, partId, r) ? '● ' : ''}
+                    {soundfontInstrumentName(r)}
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="editor-section">
@@ -297,10 +390,69 @@ export function NotesEditor({
             notesSend={notesSend}
           />
 
+          <PianoKeys
+            document={document}
+            partId={partId}
+            role={role}
+            notesContext={notesContext}
+            preview={preview}
+            notesSend={notesSend}
+            documentSend={documentSend}
+            transportSend={transportSend}
+            auditionTempo={
+              partId.startsWith('tier:')
+                ? transportSnapshot.auditionTempo
+                : transportSnapshot.songTempo
+            }
+          />
+
           <section className="editor-section">
-            <h2>{preview ? 'Preview' : view === 'staff' ? 'Staff' : 'Piano roll'}</h2>
+            <h2>
+              {preview
+                ? 'Preview'
+                : view === 'staff'
+                  ? 'Staff'
+                  : view === 'leadSheet'
+                    ? 'Lead sheet'
+                    : view === 'abc'
+                      ? 'ABC'
+                      : 'Piano roll'}
+            </h2>
             {preview ? (
               <Preview document={document} partId={partId} />
+            ) : view === 'leadSheet' ? (
+              <LeadSheet
+                document={document}
+                partId={partId}
+                role={role}
+                columnWidth={notesContext.leadSheetColumnWidth}
+                selectedCell={notesContext.leadSheetSelectedCell}
+                modalDraft={notesContext.leadSheetModal}
+                clipboard={notesContext.leadSheetClipboard}
+                notesSend={notesSend}
+                onReplaceCell={(startTick, spanDuration, midis) => {
+                  documentSend({
+                    type: 'edit',
+                    input: {
+                      type: 'replaceRoleNotesInSpanOnPart',
+                      partId,
+                      role,
+                      startTick,
+                      spanDuration,
+                      midis,
+                    },
+                  })
+                }}
+              />
+            ) : view === 'abc' ? (
+              <AbcEditor
+                document={document}
+                partId={partId}
+                role={role}
+                notesContext={notesContext}
+                notesSend={notesSend}
+                documentSend={documentSend}
+              />
             ) : view === 'staff' ? (
               <Staff
                 document={document}

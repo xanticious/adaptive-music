@@ -1,6 +1,6 @@
 import { assign, setup } from 'xstate'
 import type { SongFileJson } from '../audio/songSchema'
-import type { InstrumentRole } from '../audio/patterns'
+import type { ScoreVoice } from '../audio/patterns'
 import {
   applyDocumentEdit,
   clipLengthChangeNeedsConfirm,
@@ -39,7 +39,7 @@ export type PendingConfirm =
       library: 'interludes' | 'endings'
       clipId: string
     }
-  | { kind: 'removeRole'; tierIndex: number; role: InstrumentRole }
+  | { kind: 'removeRole'; tierIndex: number; role: ScoreVoice }
 
 export type DocumentMachineEvent =
   | { type: 'open.library'; entryId: string; raw: SongFileJson }
@@ -60,7 +60,7 @@ export type DocumentMachineEvent =
       lengthBeats: number
     }
   | { type: 'request.removeClip'; library: 'interludes' | 'endings'; clipId: string }
-  | { type: 'request.removeRole'; tierIndex: number; role: InstrumentRole }
+  | { type: 'request.removeRole'; tierIndex: number; role: ScoreVoice }
   | { type: 'confirm.yes' }
   | { type: 'confirm.cancel' }
   | { type: 'confirm.downloadAndReplace' }
@@ -373,6 +373,7 @@ export const documentMachine = setup({
   states: {
     empty: {
       on: {
+        'request.navigate': { actions: 'navigateNow' },
         'open.library': { target: 'editing', actions: 'replaceDocument' },
         'open.import': { target: 'editing', actions: 'replaceDocument' },
         'open.new': { target: 'editing', actions: 'replaceDocument' },

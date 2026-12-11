@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 import { midiToNoteName } from '../../audio/scales'
-import type { InstrumentRole } from '../../audio/patterns'
+import type { ScoreVoice } from '../../audio/patterns'
 import type { NotesEditorMachineEvent, PianoDragState } from '../../machines/notesEditorMachine'
 import {
   noteKey,
@@ -18,7 +18,7 @@ const CELL_H = 14
 type PianoRollProps = {
   document: SongDocument
   partId: string
-  role: InstrumentRole
+  role: ScoreVoice
   selectedKeys: string[]
   toolbarDuration: number
   pianoDrag: PianoDragState | null

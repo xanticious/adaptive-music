@@ -1,21 +1,9 @@
 import * as Tone from 'tone'
 import { WorkletSynthesizer } from 'spessasynth_lib'
 import workletProcessorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
-import type { InstrumentRole } from './patterns'
-
-const GM_PROGRAM: Partial<Record<InstrumentRole, number>> = {
-  melody: 80,
-  bass: 33,
-  harmony: 48,
-  strings_pad: 48,
-  cello: 42,
-  horns: 61,
-  organ: 19,
-  synth_lead: 81,
-  woodwinds: 73,
-  sax: 65,
-  tutti: 61,
-}
+import { generalUserSoundfontUrl, isSoundfontBinary } from './soundfontAsset'
+import { gmProgramForVoice, ROLE_DRUM_NOTE, ROLE_GM_PROGRAM } from './instrumentNames'
+import type { InstrumentRole, ScoreVoice } from './patterns'
 
 const MELODY_CHANNEL = 0
 const BASS_CHANNEL = 1
@@ -46,22 +34,9 @@ const ROLE_CHANNEL: Partial<Record<InstrumentRole, number>> = {
   snare: DRUM_CHANNEL,
 }
 
-const DRUM_NOTE: Partial<Record<InstrumentRole, number>> = {
-  kick: 36,
-  snare: 38,
-  hat: 42,
-}
+const DRUM_NOTE = ROLE_DRUM_NOTE
 
-export const SOUNDFONT_URL = '/data/soundfonts/GeneralUser-GS.sf2'
-
-function nativeAudioContext(): AudioContext {
-  const toneContext = Tone.getContext()
-  const raw = toneContext.rawContext
-  if (raw instanceof AudioContext) return raw
-  throw new Error(
-    'Tone.js does not have a live AudioContext yet — call init from a Start click after Tone.getContext()'
-  )
-}
+export const SOUNDFONT_URL = generalUserSoundfontUrl()
 
 export class SoundfontEngine {
   private synth: WorkletSynthesizer | null = null
@@ -83,10 +58,14 @@ export class SoundfontEngine {
   async init(masterDestination: Tone.Gain): Promise<void> {
     if (this.synth) return
 
-    const toneContext = Tone.getContext()
-    const audioContext = nativeAudioContext()
-
-    await toneContext.addAudioWorkletModule(workletProcessorUrl)
+    const audioContext = Tone.getContext().rawContext as AudioContext
+    if (!(audioContext instanceof globalThis.AudioContext)) {
+      throw new Error('Soundfont init requires a native AudioContext on Tone')
+    }
+    if (!audioContext.audioWorklet) {
+      throw new Error('AudioWorklet is only available on https or localhost')
+    }
+    await audioContext.audioWorklet.addModule(workletProcessorUrl)
 
     const synth = new WorkletSynthesizer(audioContext)
     await synth.isReady
@@ -94,35 +73,44 @@ export class SoundfontEngine {
 
     this.outputGain = masterDestination
     const destNode = masterDestination.input
-    if (!(destNode instanceof AudioNode)) {
-      throw new Error('Master gain has no native AudioNode input')
+    if (
+      destNode === undefined ||
+      typeof destNode !== 'object' ||
+      typeof (destNode as AudioNode).connect !== 'function'
+    ) {
+      throw new Error('Master gain has no audio node input')
     }
-    synth.connect(destNode)
+    synth.connect(destNode as AudioNode)
 
     for (const [ch, program] of [
-      [MELODY_CHANNEL, GM_PROGRAM.melody],
-      [BASS_CHANNEL, GM_PROGRAM.bass],
-      [HARMONY_CHANNEL, GM_PROGRAM.harmony],
-      [PAD_CHANNEL, GM_PROGRAM.strings_pad],
-      [CELLO_CHANNEL, GM_PROGRAM.cello],
-      [HORNS_CHANNEL, GM_PROGRAM.horns],
-      [ORGAN_CHANNEL, GM_PROGRAM.organ],
-      [LEAD_CHANNEL, GM_PROGRAM.synth_lead],
-      [WOOD_CHANNEL, GM_PROGRAM.woodwinds],
-      [TUTTI_CHANNEL, GM_PROGRAM.tutti],
+      [MELODY_CHANNEL, ROLE_GM_PROGRAM.melody],
+      [BASS_CHANNEL, ROLE_GM_PROGRAM.bass],
+      [HARMONY_CHANNEL, ROLE_GM_PROGRAM.harmony],
+      [PAD_CHANNEL, ROLE_GM_PROGRAM.strings_pad],
+      [CELLO_CHANNEL, ROLE_GM_PROGRAM.cello],
+      [HORNS_CHANNEL, ROLE_GM_PROGRAM.horns],
+      [ORGAN_CHANNEL, ROLE_GM_PROGRAM.organ],
+      [LEAD_CHANNEL, ROLE_GM_PROGRAM.synth_lead],
+      [WOOD_CHANNEL, ROLE_GM_PROGRAM.woodwinds],
+      [TUTTI_CHANNEL, ROLE_GM_PROGRAM.tutti],
     ] as const) {
       if (program !== undefined) synth.programChange(ch, program)
     }
 
     try {
-      const res = await fetch(SOUNDFONT_URL)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const res = await fetch(generalUserSoundfontUrl())
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${generalUserSoundfontUrl()}`)
       const buf = await res.arrayBuffer()
+      if (!isSoundfontBinary(buf)) {
+        throw new Error(
+          'Response was not a .sf2 file (got HTML?). Put GeneralUser-GS.sf2 in data/soundfonts/'
+        )
+      }
       await synth.soundBankManager.addSoundBank(buf, 'generaluser')
       this.ready = true
       this.loadError = null
     } catch (e) {
-      this.loadError = `GeneralUser GS missing — place GeneralUser-GS.sf2 in data/soundfonts/ (${String(e)})`
+      this.loadError = `GeneralUser GS missing — run npm run fetch:soundfont or add data/soundfonts/GeneralUser-GS.sf2 (${String(e)})`
       console.warn(this.loadError)
     }
   }
@@ -131,18 +119,22 @@ export class SoundfontEngine {
     this.outputGain?.gain.rampTo(linear, 0.05)
   }
 
-  private ensureProgram(channel: number, role: InstrumentRole): void {
+  private ensureProgramNumber(channel: number, program: number): void {
     if (!this.synth || channel === DRUM_CHANNEL) return
-    const program = GM_PROGRAM[role]
-    if (program === undefined) return
     const key = channel * 128 + program
     if (this.programsSet.has(key)) return
     this.synth.programChange(channel, program)
     this.programsSet.add(key)
   }
 
+  private ensureProgramForVoice(channel: number, voice: ScoreVoice): void {
+    const program = gmProgramForVoice(voice)
+    if (program === null) return
+    this.ensureProgramNumber(channel, program)
+  }
+
   playRole(
-    role: InstrumentRole,
+    role: ScoreVoice,
     midi: number,
     durationSec: number,
     linearGain: number,
@@ -162,7 +154,7 @@ export class SoundfontEngine {
     }
 
     if (role === 'tutti' && chordRootMidi !== undefined) {
-      this.ensureProgram(TUTTI_CHANNEL, role)
+      this.ensureProgramForVoice(TUTTI_CHANNEL, role)
       const steps = chordSemitones
       for (const semi of steps) {
         const n = chordRootMidi + semi
@@ -172,8 +164,36 @@ export class SoundfontEngine {
       return
     }
 
-    this.ensureProgram(channel, role)
+    this.ensureProgramForVoice(channel, role)
     this.synth.noteOn(channel, midi, velocity, { time })
     this.synth.noteOff(channel, midi, { time: time + durationSec })
+  }
+
+  startRoleNote(role: ScoreVoice, midi: number, linearGain: number, time: number): void {
+    if (!this.synth || !this.ready) return
+    const velocity = Math.max(1, Math.min(127, Math.round(linearGain * 127)))
+    const channel = ROLE_CHANNEL[role] ?? MELODY_CHANNEL
+
+    if (role === 'kick' || role === 'hat' || role === 'snare') {
+      const drum = DRUM_NOTE[role]!
+      this.synth.noteOn(DRUM_CHANNEL, drum, velocity, { time })
+      return
+    }
+
+    this.ensureProgramForVoice(channel, role)
+    this.synth.noteOn(channel, midi, velocity, { time })
+  }
+
+  stopRoleNote(role: ScoreVoice, midi: number, time: number): void {
+    if (!this.synth || !this.ready) return
+    const channel = ROLE_CHANNEL[role] ?? MELODY_CHANNEL
+
+    if (role === 'kick' || role === 'hat' || role === 'snare') {
+      const drum = DRUM_NOTE[role]!
+      this.synth.noteOff(DRUM_CHANNEL, drum, { time })
+      return
+    }
+
+    this.synth.noteOff(channel, midi, { time })
   }
 }

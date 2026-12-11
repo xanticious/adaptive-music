@@ -1,5 +1,7 @@
 import { assign, createActor, setup } from 'xstate'
-import { AdaptiveEngine, type EngineState } from '../audio/AdaptiveEngine'
+import type { EngineState } from '../audio/AdaptiveEngine'
+import { sharedAdaptiveEngine as engine } from '../audio/engineHost'
+import type { ScoreVoice } from '../audio/patterns'
 import type { MixInstrument } from '../audio/tierMix'
 import type { SongFileJson } from '../audio/songSchema'
 import type { SfxId } from '../audio/types'
@@ -45,13 +47,12 @@ export type TransportMachineEvent =
       linear: number
     }
   | { type: 'sfx'; id: SfxId }
+  | { type: 'piano.preview'; role: ScoreVoice; midi: number }
   | { type: 'engine.updated' }
 
 export type TransportMachineContext = {
   snapshot: EngineState
 }
-
-const engine = new AdaptiveEngine()
 
 function cloneEngineState(s: EngineState): EngineState {
   return { ...s, tierVolumes: structuredClone(s.tierVolumes) }
@@ -132,6 +133,9 @@ function applyTransportEvent(event: TransportMachineEvent): void {
     case 'sfx':
       engine.playSfx(event.id)
       break
+    case 'piano.preview':
+      engine.previewPianoNote(event.role, event.midi)
+      break
     case 'engine.updated':
       break
     default:
@@ -173,6 +177,7 @@ export const transportMachine = setup({
     masterVolume: { actions: ['dispatch', 'syncSnapshot'] },
     'tier.instrumentVolume': { actions: ['dispatch', 'syncSnapshot'] },
     sfx: { actions: ['dispatch', 'syncSnapshot'] },
+    'piano.preview': { actions: 'dispatch' },
     'engine.updated': { actions: 'syncSnapshot' },
   },
 })
@@ -182,6 +187,14 @@ engine.onStateChange = () => {
 }
 
 export const transportActor = createActor(transportMachine)
+
+export function transportPlayheadTick(): number {
+  return engine.playheadTick()
+}
+
+export function transportIsPlaying(): boolean {
+  return engine.isPlaybackRunning()
+}
 
 export function sendTransport(
   event: Exclude<TransportMachineEvent, { type: 'engine.updated' }>
